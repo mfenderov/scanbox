@@ -28,19 +28,13 @@ Scanbox does not need Python or OCRmyPDF. PDF assembly and merging use `pdf-lib`
 
 ## Install
 
-Scanbox is published to npm as `scanbox`.
-
-### With npm
+Download the latest `scanbox-<version>.tgz` from [GitHub Releases](https://github.com/mfenderov/scanbox/releases) and install it globally:
 
 ```sh
-npm install -g scanbox
+npm install -g https://github.com/mfenderov/scanbox/releases/download/v0.1.1/scanbox-0.1.1.tgz
 ```
 
-Or run it directly with npx:
-
-```sh
-npx scanbox --config ~/.config/scanbox/config.json --host 127.0.0.1 --port 8765
-```
+Or run it from a cloned checkout:
 
 ### From source
 
@@ -98,7 +92,7 @@ Install the native Tesseract CLI only. Scanbox calls it with `execFile`.
    scanbox --config ~/.config/scanbox/config.json --host 127.0.0.1 --port 8765
    ```
 
-   `npx scanbox` and `node bin/scanbox.js` accept the same options. `scanbox --version` prints the version, and `scanbox --help` shows all options.
+   `node bin/scanbox.js` and the installed `scanbox` command accept the same options. `scanbox --version` prints the version, and `scanbox --help` shows all options. If Scanbox is already running on that port, the command prints `Scanbox is already running at ...` and exits 0; use `--port` for a second instance.
 
 4. Open <http://localhost:8765> in your browser. On Windows with WSL, open the page in the Windows browser at the same address.
 

@@ -3,7 +3,7 @@ import type { Server } from "node:http";
 import { homedir } from "node:os";
 import path from "node:path";
 
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 const DEFAULT_HOST = "127.0.0.1";
 const DEFAULT_PORT = 8765;
 
@@ -199,6 +199,43 @@ async function waitForShutdownSignal(server: Server): Promise<void> {
   await closeServer(server);
 }
 
+function isAddrInUse(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as NodeJS.ErrnoException).code === "EADDRINUSE"
+  );
+}
+
+function probeHost(host: string): string {
+  if (host === "0.0.0.0" || host === "") {
+    return "127.0.0.1";
+  }
+  if (host === "::") {
+    return "[::1]";
+  }
+  if (host.includes(":") && !host.startsWith("[")) {
+    return `[${host}]`;
+  }
+  return host;
+}
+
+async function isScanboxRunning(host: string, port: number): Promise<boolean> {
+  try {
+    const response = await fetch(
+      `http://${probeHost(host)}:${port}/manifest.webmanifest`,
+      { signal: AbortSignal.timeout(1500) },
+    );
+    if (!response.ok) {
+      return false;
+    }
+    const manifest = (await response.json()) as { name?: string };
+    return manifest.name === "Scanbox";
+  } catch {
+    return false;
+  }
+}
+
 async function runServer(
   configPath: string,
   options: CliOptions,
@@ -210,6 +247,12 @@ async function runServer(
     server = createServer(config);
     await listen(server, options.port, options.host);
   } catch (error) {
+    if (isAddrInUse(error) && (await isScanboxRunning(options.host, options.port))) {
+      console.log(
+        `Scanbox is already running at http://${options.host}:${options.port}`,
+      );
+      return 0;
+    }
     console.error(`scanbox: ${errorMessage(error)}`);
     return 1;
   }
