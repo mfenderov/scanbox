@@ -736,6 +736,18 @@ test("static files served and traversal blocked", async (t) => {
   assert.equal(status, 404);
 });
 
+test("instance endpoint returns name and pid", async (t) => {
+  const env = await makeEnv();
+  t.after(() => env.close());
+  const client = env.client();
+  const response = await client.raw("GET", "/api/instance");
+  assert.equal(response.status, 200);
+  assert.ok(response.contentType.startsWith("application/json"));
+  const data = JSON.parse(response.body);
+  assert.equal(data.name, "Scanbox");
+  assert.equal(data.pid, process.pid);
+});
+
 test("unknown paths return 404", async (t) => {
   const env = await makeEnv();
   t.after(() => env.close());

@@ -589,6 +589,14 @@ export function createServer(config: AppConfig, options: ServerOptions = {}): ht
         });
         return;
       }
+      if (pathname === "/api/instance") {
+        send(
+          200,
+          JSON.stringify({ name: "Scanbox", pid: process.pid }),
+          "application/json; charset=utf-8",
+        );
+        return;
+      }
       if (pathname === "/manifest.webmanifest") {
         sendStaticFile(send, "manifest.webmanifest", "application/manifest+json; charset=utf-8");
         return;

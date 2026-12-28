@@ -3,7 +3,7 @@ import type { Server } from "node:http";
 import { homedir } from "node:os";
 import path from "node:path";
 
-const VERSION = "0.1.1";
+const VERSION = "0.1.2";
 const DEFAULT_HOST = "127.0.0.1";
 const DEFAULT_PORT = 8765;
 
@@ -220,20 +220,61 @@ function probeHost(host: string): string {
   return host;
 }
 
-async function isScanboxRunning(host: string, port: number): Promise<boolean> {
+interface RunningInstance {
+  pid?: number;
+}
+
+async function probeScanbox(
+  host: string,
+  port: number,
+): Promise<RunningInstance | null> {
+  const base = `http://${probeHost(host)}:${port}`;
   try {
-    const response = await fetch(
-      `http://${probeHost(host)}:${port}/manifest.webmanifest`,
-      { signal: AbortSignal.timeout(1500) },
-    );
-    if (!response.ok) {
-      return false;
+    const response = await fetch(`${base}/api/instance`, {
+      signal: AbortSignal.timeout(1500),
+    });
+    if (response.ok) {
+      const data = (await response.json()) as { name?: string; pid?: unknown };
+      if (data.name === "Scanbox") {
+        return typeof data.pid === "number" &&
+          Number.isInteger(data.pid) &&
+          data.pid > 1
+          ? { pid: data.pid }
+          : {};
+      }
     }
-    const manifest = (await response.json()) as { name?: string };
-    return manifest.name === "Scanbox";
   } catch {
-    return false;
+    // Older Scanbox versions have no instance endpoint.
   }
+  try {
+    const response = await fetch(`${base}/manifest.webmanifest`, {
+      signal: AbortSignal.timeout(1500),
+    });
+    if (response.ok) {
+      const manifest = (await response.json()) as { name?: string };
+      if (manifest.name === "Scanbox") {
+        return {};
+      }
+    }
+  } catch {
+    // Nothing reachable.
+  }
+  return null;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function clickableUrl(url: string): string {
+  if (!process.stdout.isTTY) {
+    return url;
+  }
+  return `\x1b]8;;${url}\x1b\\${url}\x1b]8;;\x1b\\`;
+}
+
+function instanceUrl(options: CliOptions): string {
+  return `http://${options.host}:${options.port}`;
 }
 
 async function runServer(
@@ -244,19 +285,60 @@ async function runServer(
   try {
     const { loadConfig, createServer } = await loadAppModule();
     const config = loadConfig(configPath);
-    server = createServer(config);
-    await listen(server, options.port, options.host);
-  } catch (error) {
-    if (isAddrInUse(error) && (await isScanboxRunning(options.host, options.port))) {
-      console.log(
-        `Scanbox is already running at http://${options.host}:${options.port}`,
-      );
-      return 0;
+    const restartDeadline = Date.now() + 5000;
+    let stoppingPid: number | null = null;
+    while (true) {
+      const candidate = createServer(config);
+      try {
+        await listen(candidate, options.port, options.host);
+        server = candidate;
+        break;
+      } catch (error) {
+        if (!isAddrInUse(error)) {
+          throw error;
+        }
+        const existing = await probeScanbox(options.host, options.port);
+        if (existing?.pid) {
+          if (stoppingPid !== existing.pid) {
+            console.log(
+              `Restarting Scanbox at ${clickableUrl(instanceUrl(options))} (stopping pid ${existing.pid})`,
+            );
+            stoppingPid = existing.pid;
+            try {
+              process.kill(existing.pid, "SIGTERM");
+            } catch {
+              // Process may already be gone.
+            }
+          }
+          if (Date.now() >= restartDeadline) {
+            throw new Error(`Scanbox pid ${existing.pid} did not stop in time`);
+          }
+          await sleep(100);
+          continue;
+        }
+        if (stoppingPid !== null) {
+          if (Date.now() >= restartDeadline) {
+            throw new Error(`Scanbox did not stop pid ${stoppingPid} in time`);
+          }
+          await sleep(100);
+          continue;
+        }
+        if (existing) {
+          console.log(
+            `Scanbox is already running at ${clickableUrl(instanceUrl(options))}`,
+          );
+          return 0;
+        }
+        throw error;
+      }
     }
+  } catch (error) {
     console.error(`scanbox: ${errorMessage(error)}`);
     return 1;
   }
-  console.log(`Scanbox running at http://${options.host}:${options.port}`);
+  console.log(
+    `Scanbox running at ${clickableUrl(instanceUrl(options))}`,
+  );
   await waitForShutdownSignal(server);
   return 0;
 }

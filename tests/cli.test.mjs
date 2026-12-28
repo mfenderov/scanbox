@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -87,6 +87,83 @@ test("cli treats port held by another Scanbox as already running", async () => {
       assert.ok(result.stdout.includes("Scanbox is already running"));
     },
   );
+});
+
+test("cli restarts a running Scanbox on the same port", async () => {
+  const config = tempConfig();
+  const port = await new Promise((resolve, reject) => {
+    const probe = http.createServer();
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const assigned = probe.address().port;
+      probe.close(() => resolve(assigned));
+    });
+  });
+  const spawnCli = () => {
+    const child = spawn(process.execPath, [
+      cli,
+      "--config",
+      config,
+      "--host",
+      "127.0.0.1",
+      "--port",
+      String(port),
+    ]);
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => {
+      stdout += String(chunk);
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += String(chunk);
+    });
+    const ready = new Promise((resolveReady, rejectReady) => {
+      const timer = setTimeout(
+        () => rejectReady(new Error(`timed out: ${stdout} ${stderr}`)),
+        8000,
+      );
+      child.stdout.on("data", () => {
+        if (stdout.includes("Scanbox running")) {
+          clearTimeout(timer);
+          resolveReady();
+        }
+      });
+      child.once("exit", (code) => {
+        clearTimeout(timer);
+        rejectReady(new Error(`exited early with ${code}: ${stderr}`));
+      });
+    });
+    return { child, ready };
+  };
+  const waitExit = (child) =>
+    new Promise((resolve) => {
+      if (child.exitCode !== null) {
+        resolve(child.exitCode);
+        return;
+      }
+      child.once("exit", (code) => resolve(code));
+    });
+
+  const first = spawnCli();
+  let second;
+  try {
+    await first.ready;
+    const firstInstance = await fetch(
+      `http://127.0.0.1:${port}/api/instance`,
+    ).then((r) => r.json());
+    second = spawnCli();
+    await second.ready;
+    const firstCode = await waitExit(first.child);
+    assert.equal(firstCode, 0);
+    const secondInstance = await fetch(
+      `http://127.0.0.1:${port}/api/instance`,
+    ).then((r) => r.json());
+    assert.notEqual(secondInstance.pid, firstInstance.pid);
+    assert.equal(secondInstance.name, "Scanbox");
+  } finally {
+    first.child.kill("SIGTERM");
+    second?.child.kill("SIGTERM");
+  }
 });
 
 test("cli reports EADDRINUSE when port belongs to another service", async () => {
