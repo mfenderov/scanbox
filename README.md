@@ -31,7 +31,7 @@ Scanbox does not need Python or OCRmyPDF. PDF assembly and merging use `pdf-lib`
 Download the latest `scanbox-<version>.tgz` from [GitHub Releases](https://github.com/mfenderov/scanbox/releases) and install it globally:
 
 ```sh
-npm install -g https://github.com/mfenderov/scanbox/releases/download/v0.1.3/scanbox-0.1.3.tgz
+npm install -g https://github.com/mfenderov/scanbox/releases/download/v0.2.0/scanbox-0.2.0.tgz
 ```
 
 Or run it from a cloned checkout:
@@ -92,7 +92,11 @@ Install the native Tesseract CLI only. Scanbox calls it with `execFile`.
    scanbox --config ~/.config/scanbox/config.json --host 127.0.0.1 --port 8765
    ```
 
-   `node bin/scanbox.js` and the installed `scanbox` command accept the same options. `scanbox --version` prints the version, and `scanbox --help` shows all options. If Scanbox is already running on that port, the command stops that instance and starts a new one (the URL is printed as a clickable link in terminals that support OSC 8 hyperlinks). Use `--port` for a second instance.
+   `node bin/scanbox.js` and the installed `scanbox` command accept the same options. `scanbox --version` prints the version, and `scanbox --help` shows all options.
+
+   With no extra flags, `scanbox` starts the server in the background, prints the clickable URL, opens the app in your default browser (including the Windows browser from WSL), and returns to the prompt. Running `scanbox` again stops the old background instance, starts a new one, and opens the browser again. If the port belongs to another app, it reports `EADDRINUSE`.
+
+   For a foreground server (for example under systemd), set `SCANBOX_FOREGROUND=1`. Background server logs go to `~/.cache/scanbox/scanbox.log`.
 
 4. Open <http://localhost:8765> in your browser. On Windows with WSL, open the page in the Windows browser at the same address.
 
@@ -246,6 +250,7 @@ cd tools
 npm install
 node ui_check.mjs          # visual check, writes screenshots to tools/screenshots/
 node ui_check.mjs --e2e    # real scan flow; needs a scanner; cleans up after itself
+REVIEW_LABEL=current node ui_review.mjs  # axe-core + layout/focus/tap review -> tools/review/current/
 ```
 
 Set `SCANBOX_SCANS_DIR` to the folder the E2E check saves into (default: `/mnt/c/Users/YourName/OneDrive/Pictures/Scans`).

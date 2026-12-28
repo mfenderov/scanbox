@@ -2,123 +2,367 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Scanbox</title>
   <meta name="description" content="Scan pages and save them automatically.">
-  <meta name="theme-color" content="#1095c1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f0f10" media="(prefers-color-scheme: dark)">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" type="image/png" href="/static/icon-192.png">
-  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png">
+  <link rel="apple-touch-icon" href="/static/icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Scanbox">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="stylesheet" href="/static/pico.min.css">
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/htmx.min.js"></script>
 </head>
 <body>
-<main class="container app-shell">
+<main class="app-shell">
   <form id="scanform">
     <header class="topbar">
       <div class="brand">
-        <img class="brand-icon" src="/static/icon-192.png" alt="" width="44" height="44">
-        <div>
+        <img class="brand-mark" src="/static/logo.svg" alt="" width="40" height="40">
+        <div class="brand-text">
           <h1>Scanbox</h1>
-          <small>{{ options.makeAndModel }}</small>
+          <p class="brand-sub">Local scanner</p>
         </div>
       </div>
-      <label class="printer-field">Printer
-        <select name="scanner" hx-get="/options" hx-target="#scan-options" hx-swap="outerHTML" hx-trigger="change" hx-include="#scanform">
-          {% for scanner in scanners %}
-          <option value="{{ scanner.url }}"{% if scanner.url == defaultScanner %} selected{% endif %}>{{ scanner.label }}</option>
-          {% endfor %}
-        </select>
+
+      <label class="printer-field">
+        <span class="printer-label">Printer</span>
+        <span class="printer-control">
+          <svg class="printer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v5"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>
+          <select class="select printer-select" name="scanner" hx-get="/options" hx-target="#scan-options" hx-swap="outerHTML" hx-trigger="change" hx-include="#scanform">
+            {% for scanner in scanners %}
+            <option value="{{ scanner.url }}"{% if scanner.url == defaultScanner %} selected{% endif %}>{{ scanner.label }}</option>
+            {% endfor %}
+          </select>
+        </span>
       </label>
+
+      <div class="toolbar-actions">
+        <button type="button" class="btn btn-primary scan-button" hx-post="/scan" hx-target="#result" hx-include="#scanform" hx-indicator="#scan-busy" hx-disabled-elt="this">
+          <svg class="scan-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>
+          <span class="scan-label">Scan page</span>
+        </button>
+        <span id="scan-busy" class="htmx-indicator" aria-busy="true">Scanning and saving&hellip;</span>
+      </div>
     </header>
 
     <p class="tagline">Scan pages, saved automatically to your chosen folder.</p>
 
-    <article class="scan-card">
-      <fieldset class="form-section">
-        <legend>Document</legend>
-        <div class="grid doc-grid">
-          <label>Name
-            <input name="name" value="{{ defaultName }}" required pattern="[A-Za-z0-9 _.\-]+">
+    <section class="sheet scan-card" aria-label="Scan settings">
+      <section class="form-section" aria-labelledby="section-document">
+        <h2 class="section-title" id="section-document">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>
+          Document
+        </h2>
+
+        <div class="field-grid doc-grid">
+          <label class="field">
+            <span class="field-label">Name</span>
+            <input class="input" type="text" id="scan-name" name="name" value="{{ defaultName }}" required pattern="[A-Za-z0-9 _.\-]+" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="name-hint">
+            <span class="field-hint" id="name-hint">Letters, numbers, spaces, and . _ -</span>
           </label>
-          <label>Format
-            <select name="fmt">
+          <label class="field">
+            <span class="field-label">Format</span>
+            <select class="select" name="fmt">
               {% for item in options.format %}
               <option value="{{ item.value }}"{% if item.value == options.defaultFormat %} selected{% endif %}>{{ item.label }}</option>
               {% endfor %}
             </select>
           </label>
         </div>
-        <p class="field-label" id="folder-label">Target folder</p>
-        <input type="hidden" id="folder-path" name="folder" value="{{ defaultFolder }}">
-        <div class="folder-picker" role="group" aria-labelledby="folder-label">
-          <span id="folder-display">{{ defaultFolderDisplay }}</span>
-          <button type="button" class="secondary outline" onclick="openFolderDialog()" hx-get="/browse" hx-target="#browser-body" hx-include="#scanform">Change&hellip;</button>
-        </div>
-      </fieldset>
 
-      <fieldset class="form-section">
-        <legend>Scan options</legend>
+        <div class="field field-folder">
+          <span class="field-label" id="folder-label">Target folder</span>
+          <input type="hidden" id="folder-path" name="folder" value="{{ defaultFolder }}">
+          <div class="folder-picker" role="group" aria-labelledby="folder-label">
+            <svg class="folder-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            <span id="folder-display">{{ defaultFolderDisplay }}</span>
+            <button type="button" class="btn btn-secondary btn-small folder-change" onclick="openFolderDialog()" hx-get="/browse" hx-target="#browser-body" hx-include="#scanform">Change&hellip;</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="form-section" aria-labelledby="section-options">
+        <h2 class="section-title" id="section-options">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/></svg>
+          Scan options
+        </h2>
         {% include "_options.njk" %}
-      </fieldset>
+      </section>
 
-      <fieldset class="form-section">
-        <legend>Processing</legend>
-        <div class="grid toggle-grid">
-          <label class="toggle-card">
-            <input type="checkbox" name="ocr" checked>
-            <span class="toggle-text">
-              <strong>{{ options.ocrLabel }}</strong>
-              <small>Adds a searchable text layer to scanned pages.</small>
+      <section class="form-section" aria-labelledby="section-processing">
+        <h2 class="section-title" id="section-processing">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>
+          Processing
+        </h2>
+        <div class="switch-group">
+          <label class="switch-row">
+            <span class="switch-text">
+              <span class="switch-title">{{ options.ocrLabel }}</span>
+              <span class="switch-desc">Adds a searchable text layer to scanned pages.</span>
             </span>
+            <input type="checkbox" class="switch" name="ocr" checked>
           </label>
-          <label class="toggle-card">
-            <input type="checkbox" name="combine" checked>
-            <span class="toggle-text">
-              <strong>Combine into single document</strong>
-              <small>More scans add pages to the same PDF. Uncheck for one file per scan.</small>
+          <label class="switch-row">
+            <span class="switch-text">
+              <span class="switch-title">Combine into single document</span>
+              <span class="switch-desc">New scans add pages to the same file. Turn off to save each page as its own document.</span>
             </span>
+            <input type="checkbox" class="switch" name="combine" checked>
           </label>
         </div>
-      </fieldset>
-
-      <div class="scan-actions">
-        <button type="button" hx-post="/scan" hx-target="#result" hx-include="#scanform" hx-indicator="#scan-busy">Scan page</button>
-        <span id="scan-busy" class="htmx-indicator" aria-busy="true">Scanning and saving&hellip;</span>
-      </div>
-    </article>
+      </section>
+    </section>
   </form>
 
   <div id="result" aria-live="polite">{% include "_result.njk" %}</div>
 </main>
 
-<dialog id="folder-dialog" aria-labelledby="folder-dialog-title">
-  <article>
-    <header>
-      <button aria-label="Close" rel="prev" onclick="closeFolderDialog()"></button>
-      <strong id="folder-dialog-title">Choose folder</strong>
+<dialog id="folder-dialog" aria-labelledby="folder-dialog-title" tabindex="-1" autofocus>
+  <div class="folder-sheet">
+    <header class="sheet-head">
+      <h2 class="sheet-title" id="folder-dialog-title">Choose folder</h2>
+      <button type="button" class="icon-button" aria-label="Close" onclick="closeFolderDialog()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
+      </button>
     </header>
     <div id="browser-body">
-      <p aria-busy="true">Loading&hellip;</p>
+      <div class="browser-loading" aria-busy="true">Loading&hellip;</div>
     </div>
-  </article>
+  </div>
 </dialog>
 
 <script>
   function openFolderDialog() {
-    document.getElementById('folder-dialog').showModal();
+    const dialog = document.getElementById('folder-dialog');
+    if (!dialog.open) {
+      dialog.showModal();
+      dialog.focus({ preventScroll: true });
+    }
   }
   function closeFolderDialog() {
-    document.getElementById('folder-dialog').close();
+    const dialog = document.getElementById('folder-dialog');
+    if (dialog.open) dialog.close();
   }
   function selectFolder(path, display) {
     document.getElementById('folder-path').value = path;
-    document.getElementById('folder-display').textContent = display;
+    formatFolderField(display);
     closeFolderDialog();
   }
+
+  function splitDisplayPath(display) {
+    const raw = String(display || '').trim();
+    const trimmed = raw.replace(/[\\/]+$/, '');
+    if (!trimmed) return { leaf: raw || '/', parent: '' };
+    if (/^[A-Za-z]:$/.test(trimmed)) return { leaf: trimmed + '\\', parent: '' };
+    const index = Math.max(trimmed.lastIndexOf('\\'), trimmed.lastIndexOf('/'));
+    if (index < 0) return { leaf: trimmed, parent: '' };
+    let parent = trimmed.slice(0, index);
+    if (/^[A-Za-z]:$/.test(parent)) parent += '\\';
+    else if (!parent) parent = '/';
+    return { leaf: trimmed.slice(index + 1), parent: parent };
+  }
+
+  function formatFolderField(display) {
+    const field = document.getElementById('folder-display');
+    const picker = field.closest('.folder-picker');
+    const parts = splitDisplayPath(display);
+    field.textContent = '';
+    const leaf = document.createElement('span');
+    leaf.className = 'path-leaf';
+    leaf.textContent = parts.leaf;
+    field.appendChild(leaf);
+    if (parts.parent) {
+      const tail = document.createElement('span');
+      tail.className = 'path-tail';
+      tail.textContent = parts.parent;
+      field.appendChild(tail);
+    }
+    field.title = display;
+    if (picker) {
+      picker.setAttribute('aria-label', 'Target folder: ' + display);
+      picker.removeAttribute('aria-labelledby');
+      picker.title = display;
+    }
+  }
+
+  function splitResultPath(path) {
+    const index = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+    if (index < 0) return null;
+    return { folder: path.slice(0, index + 1), file: path.slice(index + 1) };
+  }
+
+  // Keeps .result-path as one element whose textContent is the full path; the filename
+  // is moved first visually with CSS order while the folder stays the first text run.
+  function formatResultPath(scope) {
+    const el = scope.querySelector('.result-path');
+    if (!el || el.dataset.formatted === 'true') return;
+    const full = el.textContent.trim();
+    const parts = splitResultPath(full);
+    if (!parts) return;
+    el.textContent = '';
+    parts.folder.split(/(?<=[\\/])/).forEach(function (segment) {
+      if (!segment) return;
+      el.appendChild(document.createTextNode(segment));
+      if (segment.length > 1) el.appendChild(document.createElement('wbr'));
+    });
+    const file = document.createElement('span');
+    file.className = 'path-file';
+    file.textContent = parts.file;
+    el.appendChild(file);
+    el.title = full;
+    el.dataset.formatted = 'true';
+  }
+
+  function splitCrumbs(display) {
+    const raw = String(display || '').trim();
+    const trimmed = raw.replace(/[\\/]+$/, '');
+    if (!trimmed) return { root: raw || '/', parts: [] };
+    if (raw.indexOf('\\') !== -1) {
+      const segments = trimmed.split('\\');
+      return { root: segments[0], parts: segments.slice(1) };
+    }
+    return { root: '/', parts: trimmed.split('/').filter(Boolean) };
+  }
+
+  function formatBrowserCrumbs(scope) {
+    const el = scope.querySelector('.browser-crumbs');
+    if (!el) return;
+    const display = el.getAttribute('data-display') || el.textContent.trim();
+    const info = splitCrumbs(display);
+    const items = [{ label: info.root }];
+    if (info.parts.length > 3) {
+      items.push({ label: '\u2026', more: true });
+      items.push({ label: info.parts[info.parts.length - 2] });
+      items.push({ label: info.parts[info.parts.length - 1] });
+    } else {
+      info.parts.forEach(function (part) { items.push({ label: part }); });
+    }
+    el.textContent = '';
+    const sr = document.createElement('span');
+    sr.className = 'sr-only';
+    sr.textContent = display;
+    el.appendChild(sr);
+    const trail = document.createElement('span');
+    trail.className = 'crumbs';
+    trail.setAttribute('aria-hidden', 'true');
+    items.forEach(function (item, index) {
+      if (index > 0) {
+        const sep = document.createElement('span');
+        sep.className = 'crumb-sep';
+        sep.textContent = '\u203a';
+        trail.appendChild(sep);
+      }
+      const crumb = document.createElement('span');
+      crumb.className = item.more ? 'crumb crumb-more' : 'crumb';
+      crumb.textContent = item.label;
+      trail.appendChild(crumb);
+    });
+    el.appendChild(trail);
+    el.title = display;
+  }
+
+  function normalizeFolderPath(value) {
+    return String(value || '').replace(/[\\/]+$/, '').toLowerCase();
+  }
+
+  function markCurrentShortcut(scope) {
+    const pick = scope.querySelector('.dialog-nav [data-path]');
+    if (!pick) return;
+    const current = normalizeFolderPath(pick.getAttribute('data-path'));
+    scope.querySelectorAll('.shortcut-list a.chip').forEach(function (chip) {
+      let target = '';
+      try {
+        target = new URL(chip.getAttribute('hx-get'), window.location.href).searchParams.get('path') || '';
+      } catch (error) {
+        target = '';
+      }
+      const match = normalizeFolderPath(target) === current;
+      chip.classList.toggle('is-current', match);
+      if (match) chip.setAttribute('aria-current', 'true');
+      else chip.removeAttribute('aria-current');
+    });
+  }
+
+  function formatBrowser(scope) {
+    formatBrowserCrumbs(scope);
+    markCurrentShortcut(scope);
+  }
+
+  function syncOptionValues() {
+    document.querySelectorAll('#scan-options select.select').forEach(function (select) {
+      const row = select.closest('.field');
+      const output = row && row.querySelector('.field-value');
+      if (!output) return;
+      const option = select.options[select.selectedIndex];
+      output.textContent = option ? option.text : '';
+    });
+  }
+
+  (function () {
+    const dialog = document.getElementById('folder-dialog');
+    dialog.addEventListener('click', function (event) {
+      if (event.target === dialog) closeFolderDialog();
+    });
+
+    const topbar = document.querySelector('.topbar');
+    function syncToolbar() {
+      topbar.classList.toggle('is-stuck', window.scrollY > 6);
+    }
+    window.addEventListener('scroll', syncToolbar, { passive: true });
+    syncToolbar();
+
+    const nameInput = document.getElementById('scan-name');
+    nameInput.addEventListener('input', function () {
+      nameInput.removeAttribute('aria-invalid');
+    });
+
+    document.getElementById('scanform').addEventListener('change', function (event) {
+      const select = event.target.closest('#scan-options select.select');
+      if (!select) return;
+      const row = select.closest('.field');
+      const output = row && row.querySelector('.field-value');
+      const option = select.options[select.selectedIndex];
+      if (output && option) output.textContent = option.text;
+    });
+
+    function revealResult(target) {
+      const card = target.querySelector('.result-card');
+      if (!card) return;
+      formatResultPath(card);
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      card.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+      card.focus({ preventScroll: true });
+      const alert = target.querySelector('[role="alert"]');
+      const nameRejected = alert && /Name may only contain/i.test(alert.textContent || '');
+      if (nameRejected) nameInput.setAttribute('aria-invalid', 'true');
+      else nameInput.removeAttribute('aria-invalid');
+    }
+
+    document.body.addEventListener('htmx:afterSwap', function (event) {
+      const target = event.detail && event.detail.target;
+      if (!target) return;
+      if (target.id === 'scan-options') syncOptionValues();
+      else if (target.id === 'result') revealResult(target);
+      else if (target.id === 'browser-body') formatBrowser(target);
+    });
+
+    // Initial paint: format the server-rendered values.
+    formatFolderField(document.getElementById('folder-display').textContent);
+    syncOptionValues();
+    const browserBody = document.getElementById('browser-body');
+    if (browserBody.querySelector('.browser')) formatBrowser(browserBody);
+    const resultRegion = document.getElementById('result');
+    if (resultRegion.querySelector('.result-card')) formatResultPath(resultRegion);
+  })();
+
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js');
   }

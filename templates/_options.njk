@@ -1,38 +1,51 @@
 <div id="scan-options">
   {% if options.capabilitiesNotice %}
-  <p class="notice" role="alert">{{ options.capabilitiesNotice }}</p>
+  <div class="notice" role="alert">
+    <svg class="notice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.25"/><path d="M12 11v5"/><path d="M12 7.75h.01"/></svg>
+    <p>{{ options.capabilitiesNotice }}</p>
+  </div>
   {% endif %}
-  <div class="grid options-grid">
-    <label>Resolution
-      <select name="dpi">
+  <div class="field-grid options-grid">
+    <label class="field">
+      <span class="field-label">Resolution</span>
+      <span class="field-value" aria-hidden="true"></span>
+      <select class="select" name="dpi">
         {% for item in options.resolution %}
         <option value="{{ item.value }}"{% if item.value == options.defaultResolution %} selected{% endif %}>{{ item.label }}</option>
         {% endfor %}
       </select>
     </label>
-    <label>Colour mode
-      <select name="color">
+    <label class="field">
+      <span class="field-label">Colour mode</span>
+      <span class="field-value" aria-hidden="true"></span>
+      <select class="select" name="color">
         {% for item in options.colorMode %}
         <option value="{{ item.value }}"{% if item.value == options.defaultColorMode %} selected{% endif %}>{{ item.label }}</option>
         {% endfor %}
       </select>
     </label>
-    <label>Input source
-      <select name="input_source">
+    <label class="field">
+      <span class="field-label">Input source</span>
+      <span class="field-value" aria-hidden="true"></span>
+      <select class="select" name="input_source">
         {% for item in options.inputSource %}
         <option value="{{ item.value }}"{% if item.value == options.defaultInputSource %} selected{% endif %}>{{ item.label }}</option>
         {% endfor %}
       </select>
     </label>
-    <label>Document type
-      <select name="intent">
+    <label class="field">
+      <span class="field-label">Document type</span>
+      <span class="field-value" aria-hidden="true"></span>
+      <select class="select" name="intent">
         {% for item in options.intent %}
         <option value="{{ item.value }}"{% if item.value == options.defaultIntent %} selected{% endif %}>{{ item.label }}</option>
         {% endfor %}
       </select>
     </label>
-    <label>Page size
-      <select name="page_size">
+    <label class="field">
+      <span class="field-label">Page size</span>
+      <span class="field-value" aria-hidden="true"></span>
+      <select class="select" name="page_size">
         {% for item in options.pageSize %}
         <option value="{{ item.value }}"{% if item.value == options.defaultPageSize %} selected{% endif %}>{{ item.label }}</option>
         {% endfor %}

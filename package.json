@@ -1,6 +1,6 @@
 {
   "name": "scanbox",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "description": "Tiny local web UI and library for eSCL network scanners: scan pages, combine into PDF, OCR, save automatically",
   "type": "module",
   "license": "MIT",

@@ -1,19 +1,28 @@
 {% if error %}
-<div role="alert" class="result-alert">
-  <strong>Scan failed.</strong>
-  {{ error }}
+<div role="alert" class="result-card result-error" tabindex="-1">
+  <span class="result-badge result-badge-error" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M10.3 4L2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 4a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4"/><path d="M12 17h.01"/></svg>
+  </span>
+  <div class="result-body">
+    <strong class="result-title">Scan failed.</strong>
+    <p class="result-message">{{ error }}</p>
+  </div>
 </div>
 {% endif %}
 {% if saved %}
-<article class="result-card">
-  <header class="result-header">
-    <span class="result-badge" aria-hidden="true">&#10003;</span>
-    <div>
-      <strong>{{ saved.status }}</strong>
-      <small>Saved to</small>
+<section class="result-card result-success" aria-label="Scan result" tabindex="-1">
+  <div class="result-head">
+    <span class="result-badge result-badge-success" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M20 6.5L9.2 17.3 4 12.1"/></svg>
+    </span>
+    <div class="result-heading">
+      <strong class="result-title">{{ saved.status }}</strong>
     </div>
-  </header>
-  <p class="result-path"><small>{{ saved.path }}</small></p>
-  <a class="open-doc-button" href="/document" target="_blank" rel="noopener">Open scanned document</a>
-</article>
+  </div>
+  <p class="result-path" title="{{ saved.path }}">{{ saved.path }}</p>
+  <a class="btn btn-primary open-doc-button" href="/document" target="_blank" rel="noopener">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg>
+    Open scanned document
+  </a>
+</section>
 {% endif %}

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512" role="img" aria-label="Scanbox">
+  <defs>
+    <linearGradient id="sb-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3ea2ff"/>
+      <stop offset="1" stop-color="#0062d6"/>
+    </linearGradient>
+    <radialGradient id="sb-glow" cx="0.22" cy="0.06" r="0.95">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".26"/>
+      <stop offset=".55" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sb-paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e6f1ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" fill="url(#sb-bg)"/>
+  <ellipse cx="32" cy="52.2" rx="15.5" ry="2" fill="#003c99" opacity=".32"/>
+  <rect x="19.5" y="13" width="25" height="27.5" rx="4" fill="url(#sb-paper)"/>
+  <rect x="23.75" y="18.2" width="16.5" height="2.4" rx="1.2" fill="#0a7bff" opacity=".9"/>
+  <rect x="23.75" y="22.9" width="12" height="2.4" rx="1.2" fill="#0a7bff" opacity=".55"/>
+  <rect x="23.75" y="27.6" width="14" height="2.4" rx="1.2" fill="#0a7bff" opacity=".32"/>
+  <rect x="14.5" y="38.5" width="35" height="10.5" rx="5.25" fill="#ffffff"/>
+  <rect x="20.75" y="42" width="20.5" height="3.4" rx="1.7" fill="#0a7bff"/>
+  <circle cx="44.6" cy="43.7" r="1.5" fill="#30d158"/>
+  <rect width="64" height="64" fill="url(#sb-glow)"/>
+</svg>

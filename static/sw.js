@@ -1,9 +1,11 @@
-const CACHE = "scanbox-shell-v2";
+const CACHE = "scanbox-shell-v4";
 const SHELL = [
   "/",
   "/static/pico.min.css",
   "/static/app.css",
   "/static/htmx.min.js",
+  "/static/logo.svg",
+  "/static/icon-180.png",
   "/static/icon-192.png",
   "/static/icon-512.png",
   "/manifest.webmanifest",

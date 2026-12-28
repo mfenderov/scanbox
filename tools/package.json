@@ -9,5 +9,8 @@
   },
   "dependencies": {
     "playwright": "1.65.2"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1"
   }
 }
