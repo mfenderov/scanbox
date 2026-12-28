@@ -31,7 +31,7 @@ Scanbox does not need Python or OCRmyPDF. PDF assembly and merging use `pdf-lib`
 Download the latest `scanbox-<version>.tgz` from [GitHub Releases](https://github.com/mfenderov/scanbox/releases) and install it globally:
 
 ```sh
-npm install -g https://github.com/mfenderov/scanbox/releases/download/v0.2.1/scanbox-0.2.1.tgz
+npm install -g https://github.com/mfenderov/scanbox/releases/download/v0.2.2/scanbox-0.2.2.tgz
 ```
 
 Or run it from a cloned checkout:

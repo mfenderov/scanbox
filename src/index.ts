@@ -1,4 +1,4 @@
-export const VERSION = "0.2.1";
+export const VERSION = "0.2.2";
 
 export { EscLScanner, ScanError, A4_WIDTH, A4_HEIGHT } from "./scanner.js";
 export type {

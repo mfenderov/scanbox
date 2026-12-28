@@ -512,9 +512,19 @@ export function createServer(config: AppConfig, options: ServerOptions = {}): ht
         const defaultScanner = scanners[0]?.url ?? "";
         const folders = config.folders ?? [];
         const defaultFolder = folders[0]?.path ?? "";
-        const options = defaultScanner
-          ? await optionsFor(defaultScanner)
-          : buildFormOptions(FALLBACK_CAPABILITIES, config);
+        let options: FormOptions;
+        let loadOptions = false;
+        if (defaultScanner) {
+          const cached = capabilityCache.get(defaultScanner);
+          if (cached && cached.expires > Date.now()) {
+            options = buildFormOptions(cached.capabilities, config);
+          } else {
+            options = buildFormOptions(FALLBACK_CAPABILITIES, config);
+            loadOptions = true;
+          }
+        } else {
+          options = buildFormOptions(FALLBACK_CAPABILITIES, config);
+        }
         send(
           200,
           render("page.njk", {
@@ -524,6 +534,7 @@ export function createServer(config: AppConfig, options: ServerOptions = {}): ht
             scanners,
             defaultScanner,
             options,
+            loadOptions,
           }),
           "text/html; charset=utf-8",
         );

@@ -1,4 +1,4 @@
-<div id="scan-options">
+<div id="scan-options"{% if loadOptions and defaultScanner %} hx-get="/options?scanner={{ defaultScanner|urlencode }}" hx-trigger="load" hx-swap="outerHTML"{% endif %}>
   {% if options.capabilitiesNotice %}
   <div class="notice" role="alert">
     <svg class="notice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.25"/><path d="M12 11v5"/><path d="M12 7.75h.01"/></svg>

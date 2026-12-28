@@ -33,6 +33,7 @@ function makeCapabilities(overrides = {}) {
 class FakeScanner {
   constructor(capabilities) {
     this.calls = [];
+    this.capabilityCalls = 0;
     this.result = Buffer.from("fake-jpeg-data");
     this.error = null;
     this.capabilitiesError = null;
@@ -48,6 +49,7 @@ class FakeScanner {
   }
 
   async capabilities() {
+    this.capabilityCalls += 1;
     if (this.capabilitiesError) {
       throw this.capabilitiesError;
     }
@@ -252,7 +254,7 @@ function scan(env, client, overrides = {}) {
   return client.request("POST", "/scan", scanForm(folder, overrides));
 }
 
-test("index renders capability-driven form", async (t) => {
+test("index renders instantly without waiting for printer capabilities", async (t) => {
   const env = await makeEnv();
   t.after(() => env.close());
   const client = env.client();
@@ -277,41 +279,71 @@ test("index renders capability-driven form", async (t) => {
     "Scan page",
     "Combine into single document",
     "OCR (German + English)",
-    "1200 dpi",
     "Black & white",
     "Grayscale",
     "Colour",
     "Flatbed",
-    "Preview (fast)",
-    "Text & graphics",
     "A4 (210 × 297 mm)",
-    "Letter (216 × 279 mm)",
-    "Maximum",
     "PDF",
     "JPG",
     'rel="manifest" href="/manifest.webmanifest"',
     "serviceWorker.register('/sw.js')",
+    'hx-get="/options?scanner=http%3A%2F%2Fscanner.test%2FeSCL"',
+    'hx-trigger="load"',
+    'hx-swap="outerHTML"',
   ]) {
     assert.ok(text.includes(expected), `missing: ${expected}`);
   }
   for (const absent of ["Save PDF", "Pages (", "Add existing PDF", "PDF/A", "PNG"]) {
     assert.ok(!text.includes(absent), `unexpected: ${absent}`);
   }
-
+  assert.equal(env.scanner.capabilityCalls, 0);
   assert.equal(selectedValue(body, "scanner"), FIRST_SCANNER);
-  assert.deepEqual(selectValues(body, "dpi"), ["75", "100", "200", "300", "600", "1200"]);
+  assert.deepEqual(selectValues(body, "dpi"), ["100", "200", "300", "600"]);
   assert.equal(selectedValue(body, "dpi"), "300");
-  assert.deepEqual(selectValues(body, "color"), ["BlackAndWhite1", "Grayscale8", "RGB24"]);
+  assert.deepEqual(selectValues(body, "color"), ["RGB24", "Grayscale8", "BlackAndWhite1"]);
   assert.equal(selectedValue(body, "color"), "RGB24");
   assert.deepEqual(selectValues(body, "input_source"), ["Platen"]);
   assert.equal(selectedValue(body, "input_source"), "Platen");
-  assert.deepEqual(selectValues(body, "intent"), ["Document", "Photo", "TextAndGraphic", "Preview"]);
+  assert.deepEqual(selectValues(body, "intent"), ["Document", "Photo", "TextAndGraphic"]);
   assert.equal(selectedValue(body, "intent"), "Document");
-  assert.deepEqual(selectValues(body, "page_size"), ["2480x3508", "2550x3300", "1748x2480", "2550x3508"]);
+  assert.deepEqual(selectValues(body, "page_size"), ["2480x3508", "1748x2480"]);
   assert.equal(selectedValue(body, "page_size"), "2480x3508");
   assert.deepEqual(selectValues(body, "fmt"), ["pdf", "jpg"]);
   assert.equal(selectedValue(body, "fmt"), "pdf");
   assert.ok(client.cookie.startsWith("scanbox_sid="));
+
+  const query = new URLSearchParams({ scanner: FIRST_SCANNER }).toString();
+  const options = await client.request("GET", `/options?${query}`);
+  assert.equal(options.status, 200);
+  assert.equal(env.scanner.capabilityCalls, 1);
+  assert.ok(!options.body.includes('hx-trigger="load"'));
+  const optionsText = unescapeHtml(options.body);
+  for (const expected of [
+    "1200 dpi",
+    "Preview (fast)",
+    "Text & graphics",
+    "A4 (210 × 297 mm)",
+    "Letter (216 × 279 mm)",
+    "Maximum",
+  ]) {
+    assert.ok(optionsText.includes(expected), `missing: ${expected}`);
+  }
+  assert.deepEqual(selectValues(options.body, "dpi"), ["75", "100", "200", "300", "600", "1200"]);
+  assert.equal(selectedValue(options.body, "dpi"), "300");
+  assert.deepEqual(selectValues(options.body, "color"), ["BlackAndWhite1", "Grayscale8", "RGB24"]);
+  assert.deepEqual(selectValues(options.body, "intent"), ["Document", "Photo", "TextAndGraphic", "Preview"]);
+  assert.deepEqual(selectValues(options.body, "page_size"), [
+    "2480x3508",
+    "2550x3300",
+    "1748x2480",
+    "2550x3508",
+  ]);
+
+  const cached = await client.openForm();
+  assert.ok(unescapeHtml(cached.body).includes("1200 dpi"));
+  assert.ok(!cached.body.includes('hx-trigger="load"'));
+  assert.equal(env.scanner.capabilityCalls, 1);
 });
 
 test("options fragment for other scanner uses its capabilities", async (t) => {
@@ -348,18 +380,26 @@ test("options fragment for other scanner uses its capabilities", async (t) => {
   assert.deepEqual(selectValues(fallback.body, "dpi"), ["75", "100", "200", "300", "600", "1200"]);
 });
 
-test("index falls back when capabilities are unreachable", async (t) => {
+test("capabilities fallback notice is served by the options endpoint", async (t) => {
   const env = await makeEnv();
   t.after(() => env.close());
   env.scanner.capabilitiesError = new ScanError("Printer unreachable");
   const client = env.client();
   const { status, body } = await client.openForm();
   assert.equal(status, 200);
-  const text = unescapeHtml(body);
+  assert.equal(env.scanner.capabilityCalls, 0);
+  assert.ok(body.includes('hx-trigger="load"'));
+  assert.ok(!unescapeHtml(body).includes("Could not read printer capabilities"));
+
+  const query = new URLSearchParams({ scanner: FIRST_SCANNER }).toString();
+  const options = await client.request("GET", `/options?${query}`);
+  assert.equal(options.status, 200);
+  assert.equal(env.scanner.capabilityCalls, 1);
+  const text = unescapeHtml(options.body);
   assert.ok(text.includes("Could not read printer capabilities"));
   assert.ok(text.includes("Printer unreachable"));
-  assert.deepEqual(selectValues(body, "dpi"), ["100", "200", "300", "600"]);
-  assert.equal(selectedValue(body, "dpi"), "300");
+  assert.deepEqual(selectValues(options.body, "dpi"), ["100", "200", "300", "600"]);
+  assert.equal(selectedValue(options.body, "dpi"), "300");
 });
 
 test("scan saves automatically and shows open link", async (t) => {
