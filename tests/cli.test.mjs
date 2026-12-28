@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFile, spawn } from "node:child_process";
+import { execFile } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -10,20 +10,28 @@ import { promisify } from "node:util";
 const execFileAsync = promisify(execFile);
 const repoRoot = path.resolve(import.meta.dirname, "..");
 const cli = path.join(repoRoot, "bin", "scanbox.js");
+const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "scanbox-cli-"));
+const cacheDir = path.join(tmpRoot, "cache");
+const leftoverPids = new Set();
 
 function tempConfig() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "scanbox-cli-"));
-  const file = path.join(dir, "config.json");
+  const file = path.join(tmpRoot, `config-${Date.now()}-${Math.random().toString(16).slice(2)}.json`);
   fs.writeFileSync(
     file,
-    JSON.stringify({ scanners: [], folders: [], browse_roots: [dir] }),
+    JSON.stringify({ scanners: [], folders: [], browse_roots: [tmpRoot] }),
   );
   return file;
 }
 
 async function runCli(args) {
   try {
-    const result = await execFileAsync(process.execPath, [cli, ...args]);
+    const result = await execFileAsync(process.execPath, [cli, ...args], {
+      env: {
+        ...process.env,
+        SCANBOX_NO_OPEN: "1",
+        XDG_CACHE_HOME: cacheDir,
+      },
+    });
     return { code: 0, stdout: result.stdout, stderr: result.stderr };
   } catch (error) {
     return {
@@ -32,6 +40,51 @@ async function runCli(args) {
       stderr: error.stderr ?? "",
     };
   }
+}
+
+async function freePort() {
+  return new Promise((resolve, reject) => {
+    const probe = http.createServer();
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const assigned = probe.address().port;
+      probe.close(() => resolve(assigned));
+    });
+  });
+}
+
+async function probeInstance(port) {
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/api/instance`, {
+      signal: AbortSignal.timeout(1000),
+    });
+    if (!response.ok) {
+      return null;
+    }
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+function isAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function waitGone(pid) {
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    if (!isAlive(pid)) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error(`pid ${pid} still alive`);
 }
 
 async function withServer(handler, fn) {
@@ -43,6 +96,17 @@ async function withServer(handler, fn) {
     await new Promise((resolve) => server.close(resolve));
   }
 }
+
+test.after(() => {
+  for (const pid of leftoverPids) {
+    try {
+      process.kill(pid, "SIGTERM");
+    } catch {
+      // Already gone.
+    }
+  }
+  fs.rmSync(tmpRoot, { recursive: true, force: true });
+});
 
 test("cli prints version", async () => {
   const result = await runCli(["--version"]);
@@ -57,13 +121,71 @@ test("cli prints help", async () => {
 });
 
 test("cli reports missing config", async () => {
-  const missing = path.join(os.tmpdir(), `scanbox-missing-${Date.now()}.json`);
+  const missing = path.join(tmpRoot, `missing-${Date.now()}.json`);
   const result = await runCli(["--config", missing]);
   assert.equal(result.code, 2);
   assert.ok(result.stderr.includes("config file not found"));
 });
 
-test("cli treats port held by another Scanbox as already running", async () => {
+test("cli starts a detached background server and returns to prompt", async () => {
+  const config = tempConfig();
+  const port = await freePort();
+  const args = [
+    "--config",
+    config,
+    "--host",
+    "127.0.0.1",
+    "--port",
+    String(port),
+  ];
+
+  const first = await runCli(args);
+  assert.equal(first.code, 0, first.stderr);
+  assert.ok(first.stdout.includes(`Scanbox running at http://127.0.0.1:${port}`));
+  const firstInstance = await probeInstance(port);
+  assert.equal(firstInstance?.name, "Scanbox");
+  assert.ok(Number.isInteger(firstInstance.pid));
+  leftoverPids.add(firstInstance.pid);
+  const page = await fetch(`http://127.0.0.1:${port}/`);
+  assert.equal(page.status, 200);
+  assert.ok(isAlive(firstInstance.pid));
+
+  const second = await runCli(args);
+  assert.equal(second.code, 0, second.stderr);
+  assert.ok(second.stdout.includes(`Scanbox running at http://127.0.0.1:${port}`));
+  const secondInstance = await probeInstance(port);
+  assert.notEqual(secondInstance.pid, firstInstance.pid);
+  leftoverPids.add(secondInstance.pid);
+  await waitGone(firstInstance.pid);
+  assert.ok(isAlive(secondInstance.pid));
+
+  process.kill(secondInstance.pid, "SIGTERM");
+  await waitGone(secondInstance.pid);
+});
+
+test("cli reports EADDRINUSE when port belongs to another service", async () => {
+  await withServer(
+    (req, res) => {
+      res.writeHead(404);
+      res.end("other app");
+    },
+    async (port) => {
+      const result = await runCli([
+        "--config",
+        tempConfig(),
+        "--host",
+        "127.0.0.1",
+        "--port",
+        String(port),
+      ]);
+      assert.equal(result.code, 1);
+      assert.ok(result.stderr.includes("failed to start server"));
+      assert.ok(result.stderr.includes("EADDRINUSE"), result.stderr);
+    },
+  );
+});
+
+test("cli opens an older Scanbox instance without pid instead of restarting", async () => {
   await withServer(
     (req, res) => {
       if (req.url === "/manifest.webmanifest") {
@@ -84,105 +206,7 @@ test("cli treats port held by another Scanbox as already running", async () => {
         String(port),
       ]);
       assert.equal(result.code, 0);
-      assert.ok(result.stdout.includes("Scanbox is already running"));
-    },
-  );
-});
-
-test("cli restarts a running Scanbox on the same port", async () => {
-  const config = tempConfig();
-  const port = await new Promise((resolve, reject) => {
-    const probe = http.createServer();
-    probe.once("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
-      const assigned = probe.address().port;
-      probe.close(() => resolve(assigned));
-    });
-  });
-  const spawnCli = () => {
-    const child = spawn(process.execPath, [
-      cli,
-      "--config",
-      config,
-      "--host",
-      "127.0.0.1",
-      "--port",
-      String(port),
-    ]);
-    let stdout = "";
-    let stderr = "";
-    child.stdout.on("data", (chunk) => {
-      stdout += String(chunk);
-    });
-    child.stderr.on("data", (chunk) => {
-      stderr += String(chunk);
-    });
-    const ready = new Promise((resolveReady, rejectReady) => {
-      const timer = setTimeout(
-        () => rejectReady(new Error(`timed out: ${stdout} ${stderr}`)),
-        8000,
-      );
-      child.stdout.on("data", () => {
-        if (stdout.includes("Scanbox running")) {
-          clearTimeout(timer);
-          resolveReady();
-        }
-      });
-      child.once("exit", (code) => {
-        clearTimeout(timer);
-        rejectReady(new Error(`exited early with ${code}: ${stderr}`));
-      });
-    });
-    return { child, ready };
-  };
-  const waitExit = (child) =>
-    new Promise((resolve) => {
-      if (child.exitCode !== null) {
-        resolve(child.exitCode);
-        return;
-      }
-      child.once("exit", (code) => resolve(code));
-    });
-
-  const first = spawnCli();
-  let second;
-  try {
-    await first.ready;
-    const firstInstance = await fetch(
-      `http://127.0.0.1:${port}/api/instance`,
-    ).then((r) => r.json());
-    second = spawnCli();
-    await second.ready;
-    const firstCode = await waitExit(first.child);
-    assert.equal(firstCode, 0);
-    const secondInstance = await fetch(
-      `http://127.0.0.1:${port}/api/instance`,
-    ).then((r) => r.json());
-    assert.notEqual(secondInstance.pid, firstInstance.pid);
-    assert.equal(secondInstance.name, "Scanbox");
-  } finally {
-    first.child.kill("SIGTERM");
-    second?.child.kill("SIGTERM");
-  }
-});
-
-test("cli reports EADDRINUSE when port belongs to another service", async () => {
-  await withServer(
-    (req, res) => {
-      res.writeHead(404);
-      res.end("other app");
-    },
-    async (port) => {
-      const result = await runCli([
-        "--config",
-        tempConfig(),
-        "--host",
-        "127.0.0.1",
-        "--port",
-        String(port),
-      ]);
-      assert.equal(result.code, 1);
-      assert.ok(result.stderr.includes("EADDRINUSE"));
+      assert.ok(result.stdout.includes("already running"));
     },
   );
 });

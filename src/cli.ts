@@ -1,9 +1,19 @@
-import { statSync } from "node:fs";
+import { spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  statSync,
+} from "node:fs";
 import type { Server } from "node:http";
 import { homedir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const VERSION = "0.1.2";
+const VERSION = "0.1.3";
 const DEFAULT_HOST = "127.0.0.1";
 const DEFAULT_PORT = 8765;
 
@@ -182,7 +192,7 @@ function listen(server: Server, port: number, host: string): Promise<void> {
 function closeServer(server: Server): Promise<void> {
   return new Promise((resolve) => {
     server.close(() => resolve());
-    server.closeIdleConnections?.();
+    server.closeAllConnections?.();
   });
 }
 
@@ -197,14 +207,6 @@ async function waitForShutdownSignal(server: Server): Promise<void> {
     process.once("SIGTERM", stop);
   });
   await closeServer(server);
-}
-
-function isAddrInUse(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    (error as NodeJS.ErrnoException).code === "EADDRINUSE"
-  );
 }
 
 function probeHost(host: string): string {
@@ -277,7 +279,66 @@ function instanceUrl(options: CliOptions): string {
   return `http://${options.host}:${options.port}`;
 }
 
-async function runServer(
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function scanboxBinPath(): string {
+  return path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "..",
+    "bin",
+    "scanbox.js",
+  );
+}
+
+function logFilePath(): string {
+  const cacheRoot =
+    process.env.XDG_CACHE_HOME ?? path.join(homedir(), ".cache");
+  return path.join(cacheRoot, "scanbox", "scanbox.log");
+}
+
+function readLogTail(lines = 6): string {
+  try {
+    const content = readFileSync(logFilePath(), "utf8").trimEnd();
+    return content.split("\n").slice(-lines).join("\n");
+  } catch {
+    return "";
+  }
+}
+
+function openBrowser(url: string): void {
+  if (process.env.SCANBOX_NO_OPEN) {
+    return;
+  }
+  const candidates: { command: string; args: string[] }[] = [];
+  if (process.platform === "win32") {
+    candidates.push({ command: "cmd", args: ["/c", "start", "", url] });
+  } else if (process.platform === "darwin") {
+    candidates.push({ command: "open", args: [url] });
+  } else {
+    const windowsCmd = "/mnt/c/Windows/System32/cmd.exe";
+    if (existsSync(windowsCmd)) {
+      candidates.push({ command: windowsCmd, args: ["/c", "start", "", url] });
+    }
+    candidates.push({ command: "xdg-open", args: [url] });
+  }
+  for (const candidate of candidates) {
+    try {
+      const child = spawn(candidate.command, candidate.args, {
+        detached: true,
+        stdio: "ignore",
+      });
+      child.on("error", () => {});
+      child.unref();
+      return;
+    } catch {
+      // Try the next browser opener.
+    }
+  }
+}
+
+async function runForeground(
   configPath: string,
   options: CliOptions,
 ): Promise<number> {
@@ -285,66 +346,131 @@ async function runServer(
   try {
     const { loadConfig, createServer } = await loadAppModule();
     const config = loadConfig(configPath);
-    const restartDeadline = Date.now() + 5000;
-    let stoppingPid: number | null = null;
-    while (true) {
-      const candidate = createServer(config);
-      try {
-        await listen(candidate, options.port, options.host);
-        server = candidate;
-        break;
-      } catch (error) {
-        if (!isAddrInUse(error)) {
-          throw error;
-        }
-        const existing = await probeScanbox(options.host, options.port);
-        if (existing?.pid) {
-          if (stoppingPid !== existing.pid) {
-            console.log(
-              `Restarting Scanbox at ${clickableUrl(instanceUrl(options))} (stopping pid ${existing.pid})`,
-            );
-            stoppingPid = existing.pid;
-            try {
-              process.kill(existing.pid, "SIGTERM");
-            } catch {
-              // Process may already be gone.
-            }
-          }
-          if (Date.now() >= restartDeadline) {
-            throw new Error(`Scanbox pid ${existing.pid} did not stop in time`);
-          }
-          await sleep(100);
-          continue;
-        }
-        if (stoppingPid !== null) {
-          if (Date.now() >= restartDeadline) {
-            throw new Error(`Scanbox did not stop pid ${stoppingPid} in time`);
-          }
-          await sleep(100);
-          continue;
-        }
-        if (existing) {
-          console.log(
-            `Scanbox is already running at ${clickableUrl(instanceUrl(options))}`,
-          );
-          return 0;
-        }
-        throw error;
-      }
-    }
+    server = createServer(config);
+    await listen(server, options.port, options.host);
   } catch (error) {
     console.error(`scanbox: ${errorMessage(error)}`);
     return 1;
   }
-  console.log(
-    `Scanbox running at ${clickableUrl(instanceUrl(options))}`,
-  );
+  console.log(`Scanbox running at ${clickableUrl(instanceUrl(options))}`);
   await waitForShutdownSignal(server);
   return 0;
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+async function waitForInstance(
+  host: string,
+  port: number,
+  expectedPid: number,
+  child: ChildProcess,
+): Promise<boolean> {
+  const deadline = Date.now() + 8000;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) {
+      return false;
+    }
+    const instance = await probeScanbox(host, port);
+    if (instance?.pid === expectedPid) {
+      return true;
+    }
+    await sleep(100);
+  }
+  return false;
+}
+
+async function runLauncher(
+  configPath: string,
+  options: CliOptions,
+): Promise<number> {
+  const url = instanceUrl(options);
+  const existing = await probeScanbox(options.host, options.port);
+  if (existing) {
+    if (!existing.pid) {
+      console.log(`Scanbox is already running at ${clickableUrl(url)}`);
+      openBrowser(url);
+      return 0;
+    }
+    try {
+      process.kill(existing.pid, "SIGTERM");
+    } catch {
+      // Process may already be gone.
+    }
+    const stopDeadline = Date.now() + 5000;
+    while (Date.now() < stopDeadline) {
+      const current = await probeScanbox(options.host, options.port);
+      if (!current || current.pid !== existing.pid) {
+        break;
+      }
+      await sleep(100);
+    }
+    const stillRunning = await probeScanbox(options.host, options.port);
+    if (stillRunning?.pid === existing.pid) {
+      console.error(
+        `scanbox: could not stop running instance (pid ${existing.pid})`,
+      );
+      return 1;
+    }
+  }
+
+  let logFd: number | null = null;
+  let child: ChildProcess;
+  try {
+    const logPath = logFilePath();
+    mkdirSync(path.dirname(logPath), { recursive: true });
+    logFd = openSync(logPath, "a");
+    child = spawn(
+      process.execPath,
+      [
+        scanboxBinPath(),
+        "--config",
+        configPath,
+        "--host",
+        options.host,
+        "--port",
+        String(options.port),
+      ],
+      {
+        detached: true,
+        stdio: ["ignore", logFd, logFd],
+        env: { ...process.env, SCANBOX_FOREGROUND: "1" },
+      },
+    );
+  } catch (error) {
+    console.error(`scanbox: ${errorMessage(error)}`);
+    return 1;
+  } finally {
+    if (logFd !== null) {
+      closeSync(logFd);
+    }
+  }
+  child.unref();
+
+  const ready = await waitForInstance(
+    options.host,
+    options.port,
+    child.pid ?? -1,
+    child,
+  );
+  if (!ready) {
+    const tail = readLogTail();
+    console.error("scanbox: failed to start server");
+    if (tail) {
+      console.error(tail);
+    }
+    return 1;
+  }
+  console.log(`Scanbox running at ${clickableUrl(url)}`);
+  openBrowser(url);
+  return 0;
+}
+
+async function runServer(
+  configPath: string,
+  options: CliOptions,
+): Promise<number> {
+  if (process.env.SCANBOX_FOREGROUND === "1") {
+    return runForeground(configPath, options);
+  }
+  return runLauncher(configPath, options);
 }
 
 export async function main(argv: string[] = process.argv.slice(2)): Promise<number> {
