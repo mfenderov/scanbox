@@ -13,6 +13,7 @@ const PWG_NAMESPACE = "http://www.pwg.org/schemas/2010/12/sm";
 const DEFAULT_MIN_DIMENSION = 0;
 const DEFAULT_MAX_DIMENSION = 1;
 const DEFAULT_TIMEOUT_MS = 90_000;
+const DEFAULT_CAPABILITIES_TIMEOUT_MS = 4_000;
 const DEFAULT_BUSY_RETRY_MS = BUSY_RETRY_SECONDS * 1000;
 const DEFAULT_BUSY_RETRY_DELAY_MS = BUSY_RETRY_DELAY * 1000;
 
@@ -52,6 +53,7 @@ export type ResolvedScanSettings = Required<ScanSettings>;
 
 export interface ScannerOptions {
   timeoutMs?: number;
+  capabilitiesTimeoutMs?: number;
   busyRetryMs?: number;
   busyRetryDelayMs?: number;
 }
@@ -437,12 +439,15 @@ function resolveJobUrl(location: string, baseUrl: string): string {
 export class EscLScanner {
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
+  private readonly capabilitiesTimeoutMs: number;
   private readonly busyRetryMs: number;
   private readonly busyRetryDelayMs: number;
 
   constructor(baseUrl: string, options: ScannerOptions = {}) {
     this.baseUrl = baseUrl.replace(/\/+$/, "");
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.capabilitiesTimeoutMs =
+      options.capabilitiesTimeoutMs ?? DEFAULT_CAPABILITIES_TIMEOUT_MS;
     this.busyRetryMs = options.busyRetryMs ?? DEFAULT_BUSY_RETRY_MS;
     this.busyRetryDelayMs = options.busyRetryDelayMs ?? DEFAULT_BUSY_RETRY_DELAY_MS;
   }
@@ -451,7 +456,9 @@ export class EscLScanner {
     const url = `${this.baseUrl}/ScannerCapabilities`;
     let response: HttpResponse;
     try {
-      response = await httpRequest(url, { timeoutMs: this.timeoutMs });
+      response = await httpRequest(url, {
+        timeoutMs: Math.min(this.timeoutMs, this.capabilitiesTimeoutMs),
+      });
     } catch (error) {
       throw new ScanError(`Capabilities fetch failed for ${url}: ${errorMessage(error)}`);
     }

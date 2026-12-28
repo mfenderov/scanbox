@@ -13,7 +13,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const VERSION = "0.2.0";
+const VERSION = "0.2.1";
 const DEFAULT_HOST = "127.0.0.1";
 const DEFAULT_PORT = 8765;
 
