@@ -1,0 +1,13 @@
+{
+  "name": "scanbox-tools",
+  "private": true,
+  "type": "module",
+  "description": "Browser-based UI verification for Scanbox",
+  "scripts": {
+    "ui": "node ui_check.mjs",
+    "ui:e2e": "node ui_check.mjs --e2e"
+  },
+  "dependencies": {
+    "playwright": "1.65.2"
+  }
+}

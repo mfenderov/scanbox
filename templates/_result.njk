@@ -1,0 +1,19 @@
+{% if error %}
+<div role="alert" class="result-alert">
+  <strong>Scan failed.</strong>
+  {{ error }}
+</div>
+{% endif %}
+{% if saved %}
+<article class="result-card">
+  <header class="result-header">
+    <span class="result-badge" aria-hidden="true">&#10003;</span>
+    <div>
+      <strong>{{ saved.status }}</strong>
+      <small>Saved to</small>
+    </div>
+  </header>
+  <p class="result-path"><small>{{ saved.path }}</small></p>
+  <a class="open-doc-button" href="/document" target="_blank" rel="noopener">Open scanned document</a>
+</article>
+{% endif %}

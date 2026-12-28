@@ -1,0 +1,461 @@
+/* Scanbox custom styles layered on Pico CSS. Uses Pico variables so light and dark themes follow the system. */
+
+.app-shell {
+  max-width: 58rem;
+}
+
+/* Top bar: brand and printer picker */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-width: 0;
+}
+
+.brand-icon {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.875rem;
+  box-shadow: var(--pico-card-box-shadow);
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.brand small {
+  display: block;
+  margin-top: 0.1rem;
+  color: var(--pico-muted-color);
+  font-size: 0.8125rem;
+}
+
+.printer-field {
+  flex: 0 1 21rem;
+  min-width: min(100%, 16rem);
+  margin: 0;
+}
+
+@media (max-width: 575px) {
+  .printer-field {
+    flex-basis: 100%;
+  }
+}
+
+.printer-field select {
+  margin-top: 0.3rem;
+  margin-bottom: 0;
+}
+
+.tagline {
+  margin: 0 0 1.25rem;
+  color: var(--pico-muted-color);
+  font-size: 0.9375rem;
+}
+
+/* Form sections */
+.scan-card {
+  margin-bottom: 0;
+}
+
+.form-section {
+  margin-bottom: 1.25rem;
+  padding-bottom: 1.25rem;
+  border-bottom: var(--pico-border-width) solid var(--pico-muted-border-color);
+}
+
+.form-section:last-of-type {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.form-section > legend {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--pico-muted-color);
+}
+
+.field-label {
+  margin: 0 0 calc(var(--pico-spacing) * 0.375);
+  font-weight: var(--pico-form-label-font-weight, var(--pico-font-weight));
+  color: var(--pico-color);
+}
+
+.doc-grid {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+.options-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+}
+
+.toggle-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 767px) {
+  .doc-grid,
+  .toggle-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Target folder picker */
+.folder-picker {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.35rem 0.4rem 0.35rem 0.875rem;
+  border: var(--pico-border-width) solid var(--pico-form-element-border-color);
+  border-radius: var(--pico-border-radius);
+  background: var(--pico-form-element-background-color);
+  transition: border-color var(--pico-transition);
+}
+
+.folder-picker:focus-within {
+  border-color: var(--pico-primary);
+}
+
+.folder-picker #folder-display {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: var(--pico-color);
+}
+
+.folder-picker button {
+  flex: none;
+  width: auto;
+  margin: 0;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.875rem;
+}
+
+/* Checkbox cards */
+.toggle-card:has([type="checkbox"]) {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.875rem 1rem;
+  border: var(--pico-border-width) solid var(--pico-muted-border-color);
+  border-radius: var(--pico-border-radius);
+  background: var(--pico-card-sectioning-background-color);
+  background: color-mix(in srgb, var(--pico-card-sectioning-background-color) 70%, var(--pico-card-background-color));
+  cursor: pointer;
+  transition: border-color var(--pico-transition), background-color var(--pico-transition);
+}
+
+.toggle-card:has([type="checkbox"]):hover {
+  border-color: var(--pico-primary);
+}
+
+.toggle-card:has([type="checkbox"]:checked) {
+  border-color: color-mix(in srgb, var(--pico-primary) 55%, var(--pico-muted-border-color));
+  background: color-mix(in srgb, var(--pico-primary) 7%, var(--pico-card-background-color));
+}
+
+.toggle-card input[type="checkbox"] {
+  flex: none;
+  margin-top: 0.15rem;
+  margin-inline-end: 0;
+}
+
+.toggle-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  font-weight: 400;
+}
+
+.toggle-text strong {
+  font-weight: 600;
+}
+
+.toggle-text small {
+  color: var(--pico-muted-color);
+  line-height: 1.4;
+}
+
+/* Scan action */
+.scan-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.875rem 1rem;
+  margin-top: 0.25rem;
+}
+
+.scan-actions button[type="button"] {
+  flex: 1 1 16rem;
+  width: auto;
+  margin: 0;
+  padding: 0.85rem 1.5rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+#scan-busy {
+  color: var(--pico-muted-color);
+  font-size: 0.9375rem;
+}
+
+/* htmx busy indicator: hidden unless htmx marks it or an ancestor as requesting */
+.htmx-indicator {
+  display: none;
+}
+
+.htmx-request .htmx-indicator,
+.htmx-indicator.htmx-request {
+  display: inline;
+}
+
+/* Capability warning */
+.notice {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: var(--pico-border-width) solid var(--pico-muted-border-color);
+  border-color: color-mix(in srgb, var(--pico-primary) 35%, var(--pico-muted-border-color));
+  border-radius: var(--pico-border-radius);
+  background: var(--pico-card-sectioning-background-color);
+  background: color-mix(in srgb, var(--pico-primary) 8%, var(--pico-card-background-color));
+  color: var(--pico-color);
+  font-size: 0.9375rem;
+}
+
+/* Result area */
+.result-alert {
+  margin: 1.25rem 0 0;
+  padding: 0.875rem 1rem;
+  border: var(--pico-border-width) solid var(--pico-muted-border-color);
+  border-color: color-mix(in srgb, var(--pico-del-color) 50%, var(--pico-muted-border-color));
+  border-radius: var(--pico-border-radius);
+  background: var(--pico-card-sectioning-background-color);
+  background: color-mix(in srgb, var(--pico-del-color) 9%, var(--pico-card-background-color));
+  color: var(--pico-color);
+}
+
+.result-alert strong {
+  display: block;
+  margin-bottom: 0.2rem;
+}
+
+.result-card {
+  margin: 1.25rem 0 0;
+  overflow: hidden;
+  border: var(--pico-border-width) solid var(--pico-muted-border-color);
+  border-color: color-mix(in srgb, var(--pico-ins-color) 45%, var(--pico-muted-border-color));
+}
+
+.result-header {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+.result-badge {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--pico-ins-color);
+  color: var(--pico-card-background-color);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.result-header strong {
+  display: block;
+  font-size: 1.125rem;
+  line-height: 1.25;
+}
+
+.result-header small {
+  display: block;
+  color: var(--pico-muted-color);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.result-path {
+  margin: 0 0 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.result-path small {
+  color: var(--pico-muted-color);
+}
+
+.result-card > a.open-doc-button {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: var(--pico-form-element-spacing-vertical) var(--pico-form-element-spacing-horizontal);
+  border-radius: var(--pico-border-radius);
+  background: var(--pico-primary-background);
+  color: var(--pico-primary-inverse);
+  font-weight: var(--pico-font-weight);
+  text-align: center;
+  text-decoration: none;
+}
+
+.result-card > a.open-doc-button:hover,
+.result-card > a.open-doc-button:focus-visible {
+  background: var(--pico-primary-hover-background);
+  color: var(--pico-primary-inverse);
+}
+
+/* Folder browser */
+.browser-current {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border: var(--pico-border-width) solid var(--pico-muted-border-color);
+  border-radius: var(--pico-border-radius);
+  background: var(--pico-card-sectioning-background-color);
+}
+
+.browser-current small,
+.section-label small {
+  display: block;
+  margin: 0 0 0.2rem;
+  color: var(--pico-muted-color);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+.browser-path {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.section-label {
+  margin: 0 0 0.4rem;
+}
+
+.browser-section {
+  margin-top: 1rem;
+}
+
+.dialog-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.dialog-nav button {
+  width: auto;
+  margin: 0;
+}
+
+.dialog-nav [data-path] {
+  flex: 1 1 13rem;
+}
+
+.shortcut-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.shortcut-list a {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.8rem;
+  border: var(--pico-border-width) solid var(--pico-muted-border-color);
+  border-radius: 999px;
+  background: var(--pico-card-sectioning-background-color);
+  color: var(--pico-primary);
+  font-size: 0.875rem;
+  text-decoration: none;
+  transition: border-color var(--pico-transition), background-color var(--pico-transition);
+}
+
+.shortcut-list a:hover {
+  border-color: var(--pico-primary);
+  background: color-mix(in srgb, var(--pico-primary) 8%, var(--pico-card-background-color));
+  color: var(--pico-primary-hover);
+  text-decoration: none;
+}
+
+.folder-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.folder-list li {
+  margin: 0;
+}
+
+.folder-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: var(--pico-border-width) solid var(--pico-muted-border-color);
+  border-radius: var(--pico-border-radius);
+  background: transparent;
+  color: var(--pico-color);
+  font-size: 0.9rem;
+  text-align: left;
+  transition: border-color var(--pico-transition), background-color var(--pico-transition);
+}
+
+.folder-item:hover {
+  border-color: var(--pico-primary);
+  background: color-mix(in srgb, var(--pico-primary) 8%, transparent);
+  color: var(--pico-color);
+}
+
+.folder-item svg {
+  flex: none;
+  color: var(--pico-primary);
+}
+
+.folder-item span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.empty-state {
+  margin: 0;
+  padding: 1rem;
+  border: var(--pico-border-width) dashed var(--pico-muted-border-color);
+  border-radius: var(--pico-border-radius);
+  text-align: center;
+}

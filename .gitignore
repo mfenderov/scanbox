@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+tessdata/
+config.json
+tools/node_modules/
+tools/screenshots/
+tools/.browser-libs/
+*.tgz
+coverage/
+.DS_Store
+*.log
+.env
+*.swp

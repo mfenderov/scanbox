@@ -1,0 +1,42 @@
+<div id="scan-options">
+  {% if options.capabilitiesNotice %}
+  <p class="notice" role="alert">{{ options.capabilitiesNotice }}</p>
+  {% endif %}
+  <div class="grid options-grid">
+    <label>Resolution
+      <select name="dpi">
+        {% for item in options.resolution %}
+        <option value="{{ item.value }}"{% if item.value == options.defaultResolution %} selected{% endif %}>{{ item.label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Colour mode
+      <select name="color">
+        {% for item in options.colorMode %}
+        <option value="{{ item.value }}"{% if item.value == options.defaultColorMode %} selected{% endif %}>{{ item.label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Input source
+      <select name="input_source">
+        {% for item in options.inputSource %}
+        <option value="{{ item.value }}"{% if item.value == options.defaultInputSource %} selected{% endif %}>{{ item.label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Document type
+      <select name="intent">
+        {% for item in options.intent %}
+        <option value="{{ item.value }}"{% if item.value == options.defaultIntent %} selected{% endif %}>{{ item.label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Page size
+      <select name="page_size">
+        {% for item in options.pageSize %}
+        <option value="{{ item.value }}"{% if item.value == options.defaultPageSize %} selected{% endif %}>{{ item.label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </div>
+</div>

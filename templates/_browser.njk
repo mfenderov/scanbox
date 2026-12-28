@@ -1,0 +1,42 @@
+<div class="browser">
+  <div class="browser-current">
+    <small>Current folder</small>
+    <p class="browser-path"><strong>{{ display_path }}</strong></p>
+  </div>
+
+  <div class="dialog-nav">
+    {% if parent %}
+    <button type="button" class="secondary outline" hx-get="/browse?path={{ parent|urlencode }}" hx-target="#browser-body">Up</button>
+    {% endif %}
+    <button type="button" data-path="{{ path }}" data-display="{{ display_path }}" onclick="selectFolder(this.dataset.path, this.dataset.display)">Select this folder</button>
+  </div>
+
+  {% if shortcuts.length %}
+  <div class="browser-section">
+    <p class="section-label"><small>Quick locations</small></p>
+    <nav class="shortcut-list" aria-label="Quick locations">
+      {% for s in shortcuts %}
+      <a href="#" hx-get="/browse?path={{ s.path|urlencode }}" hx-target="#browser-body">{{ s.label }}</a>
+      {% endfor %}
+    </nav>
+  </div>
+  {% endif %}
+
+  <div class="browser-section">
+    <p class="section-label"><small>Subfolders</small></p>
+    {% if subdirs.length %}
+    <ul class="folder-list">
+      {% for d in subdirs %}
+      <li>
+        <button type="button" class="folder-item outline" hx-get="/browse?path={{ d.path|urlencode }}" hx-target="#browser-body">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          <span>{{ d.name }}/</span>
+        </button>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty-state"><small>No subfolders.</small></p>
+    {% endif %}
+  </div>
+</div>

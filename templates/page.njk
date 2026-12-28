@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scanbox</title>
+  <meta name="description" content="Scan pages and save them automatically.">
+  <meta name="theme-color" content="#1095c1">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" href="/static/icon-192.png">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Scanbox">
+  <link rel="stylesheet" href="/static/pico.min.css">
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/htmx.min.js"></script>
+</head>
+<body>
+<main class="container app-shell">
+  <form id="scanform">
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-icon" src="/static/icon-192.png" alt="" width="44" height="44">
+        <div>
+          <h1>Scanbox</h1>
+          <small>{{ options.makeAndModel }}</small>
+        </div>
+      </div>
+      <label class="printer-field">Printer
+        <select name="scanner" hx-get="/options" hx-target="#scan-options" hx-swap="outerHTML" hx-trigger="change" hx-include="#scanform">
+          {% for scanner in scanners %}
+          <option value="{{ scanner.url }}"{% if scanner.url == defaultScanner %} selected{% endif %}>{{ scanner.label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </header>
+
+    <p class="tagline">Scan pages, saved automatically to your chosen folder.</p>
+
+    <article class="scan-card">
+      <fieldset class="form-section">
+        <legend>Document</legend>
+        <div class="grid doc-grid">
+          <label>Name
+            <input name="name" value="{{ defaultName }}" required pattern="[A-Za-z0-9 _.\-]+">
+          </label>
+          <label>Format
+            <select name="fmt">
+              {% for item in options.format %}
+              <option value="{{ item.value }}"{% if item.value == options.defaultFormat %} selected{% endif %}>{{ item.label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+        <p class="field-label" id="folder-label">Target folder</p>
+        <input type="hidden" id="folder-path" name="folder" value="{{ defaultFolder }}">
+        <div class="folder-picker" role="group" aria-labelledby="folder-label">
+          <span id="folder-display">{{ defaultFolderDisplay }}</span>
+          <button type="button" class="secondary outline" onclick="openFolderDialog()" hx-get="/browse" hx-target="#browser-body" hx-include="#scanform">Change&hellip;</button>
+        </div>
+      </fieldset>
+
+      <fieldset class="form-section">
+        <legend>Scan options</legend>
+        {% include "_options.njk" %}
+      </fieldset>
+
+      <fieldset class="form-section">
+        <legend>Processing</legend>
+        <div class="grid toggle-grid">
+          <label class="toggle-card">
+            <input type="checkbox" name="ocr" checked>
+            <span class="toggle-text">
+              <strong>{{ options.ocrLabel }}</strong>
+              <small>Adds a searchable text layer to scanned pages.</small>
+            </span>
+          </label>
+          <label class="toggle-card">
+            <input type="checkbox" name="combine" checked>
+            <span class="toggle-text">
+              <strong>Combine into single document</strong>
+              <small>More scans add pages to the same PDF. Uncheck for one file per scan.</small>
+            </span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="scan-actions">
+        <button type="button" hx-post="/scan" hx-target="#result" hx-include="#scanform" hx-indicator="#scan-busy">Scan page</button>
+        <span id="scan-busy" class="htmx-indicator" aria-busy="true">Scanning and saving&hellip;</span>
+      </div>
+    </article>
+  </form>
+
+  <div id="result" aria-live="polite">{% include "_result.njk" %}</div>
+</main>
+
+<dialog id="folder-dialog" aria-labelledby="folder-dialog-title">
+  <article>
+    <header>
+      <button aria-label="Close" rel="prev" onclick="closeFolderDialog()"></button>
+      <strong id="folder-dialog-title">Choose folder</strong>
+    </header>
+    <div id="browser-body">
+      <p aria-busy="true">Loading&hellip;</p>
+    </div>
+  </article>
+</dialog>
+
+<script>
+  function openFolderDialog() {
+    document.getElementById('folder-dialog').showModal();
+  }
+  function closeFolderDialog() {
+    document.getElementById('folder-dialog').close();
+  }
+  function selectFolder(path, display) {
+    document.getElementById('folder-path').value = path;
+    document.getElementById('folder-display').textContent = display;
+    closeFolderDialog();
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js');
+  }
+</script>
+</body>
+</html>
