@@ -1,7 +1,6 @@
 # Scanbox
 
 [![CI](https://github.com/mfenderov/scanbox/actions/workflows/ci.yml/badge.svg)](https://github.com/mfenderov/scanbox/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/scanbox)](https://www.npmjs.com/package/scanbox)
 
 Local web UI and library for network scanners that speak eSCL (AirScan). Scan pages from a browser, combine them into one PDF, add an OCR text layer with Tesseract, and save the result to a folder. No cloud service, no account, no Save button.
 

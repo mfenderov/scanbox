@@ -67,23 +67,8 @@ Maintainers release from a clean `main` branch after `npm test` passes.
    git push origin v0.1.0
    ```
 
-4. The release workflow runs the build, publishes the package to npm, creates the `scanbox-<version>.tgz` package, and publishes a GitHub Release for the tag with generated notes.
-5. npm publishing uses Trusted Publishing (OIDC) with provenance. No npm token is stored in GitHub.
+4. The release workflow runs the build, creates the `scanbox-<version>.tgz` package, and publishes a GitHub Release for the tag with generated notes. The tarball is the install artifact (`npm install -g <tarball URL>`).
 
-One-time npm setup before the first workflow publish: configure the trusted publisher for `scanbox` on npmjs.com (package settings → Trusted publishing: GitHub Actions, user `mfenderov`, repository `scanbox`, workflow `release.yml`, allow `npm publish`), or from a terminal:
-
-```sh
-npm trust github scanbox --file release.yml --repo mfenderov/scanbox --allow-publish -y
-```
-
-A new trusted publisher configuration must complete its first successful publish within 2 days.
-
-Manual fallback with 2FA:
-
-```sh
-npm publish --access public
-```
-
-`npm publish` runs the build through `prepack` and uploads the `scanbox` package.
+npm registry publishing is not automated: npm requires maintainer 2FA approval (staged publishing and trusted publisher setup). GitHub Releases is the official distribution channel.
 
 The tag version must match the version in `package.json`.
