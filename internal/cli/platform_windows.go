@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"strings"
 	"syscall"
 )
 
@@ -29,5 +30,9 @@ func terminateProcess(pid int) error {
 }
 
 func isAddrInUse(err error) bool {
-	return errors.Is(err, syscall.WSAEADDRINUSE)
+	const wsaeAddrInUse syscall.Errno = 10048
+	if errors.Is(err, wsaeAddrInUse) {
+		return true
+	}
+	return strings.Contains(strings.ToLower(err.Error()), "address already in use")
 }

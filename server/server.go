@@ -19,7 +19,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/mfenderov/scanbox/config"
@@ -863,7 +862,14 @@ func isWritableDirectory(directory string) bool {
 	if info.Mode().Perm()&0o222 == 0 {
 		return false
 	}
-	return syscall.Access(directory, 2) == nil
+	probe, err := os.CreateTemp(directory, ".scanbox-write-*")
+	if err != nil {
+		return false
+	}
+	name := probe.Name()
+	_ = probe.Close()
+	_ = os.Remove(name)
+	return true
 }
 
 func displayPath(value string) string {
