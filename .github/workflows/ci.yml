@@ -24,7 +24,28 @@ jobs:
         run: go vet ./...
 
       - name: Test
-        run: go test ./...
+        run: go test -race ./...
 
       - name: Build
         run: go build ./...
+
+      - name: Cross-compile release targets
+        run: |
+          for target in linux/amd64 linux/arm64 darwin/arm64 windows/amd64; do
+            GOOS="${target%/*}" GOARCH="${target#*/}" CGO_ENABLED=0 \
+              go build -trimpath -o "/tmp/scanbox-${target%/*}-${target#*/}" ./cmd/scanbox
+          done
+
+      - name: Smoke test release build
+        run: |
+          CGO_ENABLED=0 go build -trimpath \
+            -ldflags "-s -w -X github.com/mfenderov/scanbox/internal/cli.Version=ci-smoke" \
+            -o /tmp/scanbox ./cmd/scanbox
+          version="$(/tmp/scanbox --version)"
+          test "$version" = "scanbox ci-smoke"
+          printf '{"scanners":[],"folders":[],"browse_roots":["/tmp"]}\n' > /tmp/scanbox-smoke.json
+          SCANBOX_NO_OPEN=1 /tmp/scanbox --config /tmp/scanbox-smoke.json --host 127.0.0.1 --port 18765
+          curl -fsS http://127.0.0.1:18765/api/instance | grep -q '"name":"Scanbox"'
+          curl -fsS -o /dev/null http://127.0.0.1:18765/
+          pid="$(curl -fsS http://127.0.0.1:18765/api/instance | sed -E 's/.*"pid":([0-9]+).*/\1/')"
+          kill "$pid"

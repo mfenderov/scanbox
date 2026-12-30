@@ -319,7 +319,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development and release steps.
 - OCR uses the native Tesseract CLI. Scanbox does not rotate or deskew pages before OCR.
 - PDF/A and PNG output are not available. Scanbox does not append pages to an existing PDF file.
 - OCR quality depends on Tesseract and the installed language packs.
-- Official binaries target Linux amd64/arm64, macOS arm64, and Windows amd64. The Windows binary is experimental; WSL is the tested Windows setup.
+- Official binaries target Linux amd64/arm64, macOS arm64, and Windows amd64. The Windows binary was verified natively (detached start/restart, UI, folder browsing, eSCL scan to PDF, `/document`, `EADDRINUSE`); OCR needs Tesseract for Windows on `PATH`, and automatic browser opening was not tested. WSL remains the tested Windows setup for OCR.
 
 ## License
 
