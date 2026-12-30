@@ -2,13 +2,13 @@
 
 [![CI](https://github.com/mfenderov/scanbox/actions/workflows/ci.yml/badge.svg)](https://github.com/mfenderov/scanbox/actions/workflows/ci.yml)
 
-Local web UI and library for network scanners that speak eSCL (AirScan). Scan pages from a browser, combine them into one PDF, add an OCR text layer with Tesseract, and save the result to a folder. No cloud service, no account, no Save button.
+Local web UI and Go library for network scanners that speak eSCL (AirScan). Scan pages from a browser, combine them into one PDF, add an OCR text layer with Tesseract, and save the result to a folder. No cloud service, no account, no Save button.
 
-- Runs on your own machine as a small Node.js server.
+- Ships as a single native Go binary. No Node.js, Python, or OCRmyPDF runtime is needed.
+- HTML-first UI served with Go `html/template` and HTMX. Templates, CSS, HTMX, icons, manifest, and service worker are embedded in the binary.
 - Works well on Windows with WSL: the server talks to the scanner on the LAN, and the Windows browser opens `http://localhost:8765`.
 - Installs as a PWA in Edge or Chrome.
-- Output: PDF and JPG, with optional OCR.
-- No Python required — Tesseract is the only native dependency for OCR.
+- Output: PDF and JPG, with optional OCR through the Tesseract CLI.
 
 ## Screenshots
 
@@ -20,33 +20,56 @@ Local web UI and library for network scanners that speak eSCL (AirScan). Scan pa
 
 ## Requirements
 
-- Node.js 20 or newer.
-- A network scanner that supports eSCL (for example many HP DeskJet, Brother and Canon models).
-- For OCR: the native `tesseract` CLI on `PATH` (version 5) and Tesseract language packs that match `ocr_languages` (default `deu+eng`).
+- A network scanner that supports eSCL (for example many HP DeskJet, Brother, and Canon models).
+- For OCR: the `tesseract` CLI (version 5) on `PATH` and Tesseract language packs that match `ocr_languages` (default `deu+eng`).
+- Prebuilt binaries need no Go toolchain. Building from source needs Go 1.26 or newer; `go.mod` sets the exact minimum.
 
-Scanbox does not need Python or OCRmyPDF. PDF assembly and merging use `pdf-lib`.
+Scanbox does not need Python, OCRmyPDF, or a Node.js runtime. PDF assembly and merging use the pure-Go `pdfcpu` library inside the binary. Node.js is needed only for the optional Playwright browser checks in `tools/`.
 
 ## Install
 
-Download the latest `scanbox-<version>.tgz` from [GitHub Releases](https://github.com/mfenderov/scanbox/releases) and install it globally:
+### GitHub Releases
+
+Download a native binary archive from [GitHub Releases](https://github.com/mfenderov/scanbox/releases). Release assets:
+
+- `scanbox-0.3.0-linux-amd64.tar.gz`
+- `scanbox-0.3.0-linux-arm64.tar.gz`
+- `scanbox-0.3.0-darwin-arm64.tar.gz`
+- `scanbox-0.3.0-windows-amd64.zip` (experimental)
+- `checksums.txt`
+
+Each archive contains the `scanbox` binary (`scanbox.exe` on Windows), `README.md`, and `LICENSE`.
+
+Linux amd64 example:
 
 ```sh
-npm install -g https://github.com/mfenderov/scanbox/releases/download/v0.2.2/scanbox-0.2.2.tgz
+curl -L -o scanbox.tar.gz https://github.com/mfenderov/scanbox/releases/download/v0.3.0/scanbox-0.3.0-linux-amd64.tar.gz
+tar -xzf scanbox.tar.gz
+install -m 755 scanbox ~/.local/bin/scanbox
 ```
 
-Or run it from a cloned checkout:
+For macOS arm64, use the `darwin-arm64` archive. For Windows, unzip the `windows-amd64` archive and run `scanbox.exe`.
+
+### Go install
+
+If you have Go 1.26 or newer:
+
+```sh
+go install github.com/mfenderov/scanbox/cmd/scanbox@latest
+```
+
+The binary is installed as `scanbox` in `$(go env GOPATH)/bin` (or `GOBIN`).
 
 ### From source
 
 ```sh
 git clone https://github.com/mfenderov/scanbox.git
 cd scanbox
-npm install
-npm run build
-node bin/scanbox.js --config examples/config.json --host 127.0.0.1 --port 8765
+go build -trimpath -ldflags "-s -w" -o scanbox ./cmd/scanbox
+./scanbox --config examples/config.json
 ```
 
-### OCR dependencies
+## OCR dependencies
 
 Install Tesseract and the language packs that match `ocr_languages` in your config. For example, `deu+eng` needs German and English packs.
 
@@ -68,12 +91,12 @@ Add other `tesseract-ocr-<lang>` packages for other languages. On WSL, rootless 
 brew install tesseract tesseract-lang
 ```
 
-Install the native Tesseract CLI only. Scanbox calls it with `execFile`.
+Scanbox calls the native Tesseract CLI.
 
 ### Tesseract overrides
 
 - `SCANBOX_TESSERACT`: path or name of the Tesseract binary. Set this if `tesseract` is not on `PATH`.
-- `SCANBOX_TESSDATA`: directory with `<lang>.traineddata` files and the Tesseract data config files such as `pdf.ttf`, `configs/`, and `tessconfigs/`. If you do not set it, Scanbox uses `<package root>/tessdata` when that directory exists, and the system tessdata otherwise.
+- `SCANBOX_TESSDATA`: directory with `<lang>.traineddata` files and the Tesseract data config files such as `pdf.ttf`, `configs/`, and `tessconfigs/`. If you do not set it, Scanbox uses the system tessdata directory.
 
 ## Quick start
 
@@ -84,19 +107,27 @@ Install the native Tesseract CLI only. Scanbox calls it with `execFile`.
    cp examples/config.json ~/.config/scanbox/config.json
    ```
 
+   If you installed a prebuilt binary, create `~/.config/scanbox/config.json` by hand from the [schema](#schema).
+
 2. Edit the file: set your scanner URL, folder shortcuts, and browse roots. See [Configuration](#configuration).
 
-3. Start the server:
+3. Start Scanbox:
 
    ```sh
-   scanbox --config ~/.config/scanbox/config.json --host 127.0.0.1 --port 8765
+   scanbox
    ```
 
-   `node bin/scanbox.js` and the installed `scanbox` command accept the same options. `scanbox --version` prints the version, and `scanbox --help` shows all options.
+   By default, `scanbox` starts the server in the background detached, prints a clickable OSC 8 URL, opens the app in your default browser (including the Windows browser from WSL through `cmd.exe`), and returns to the prompt. Running `scanbox` again stops the old background instance (using the PID from `/api/instance` and `SIGTERM`), starts a new one, and opens the browser again. If another app owns the port, Scanbox reports `EADDRINUSE`.
 
-   With no extra flags, `scanbox` starts the server in the background, prints the clickable URL, opens the app in your default browser (including the Windows browser from WSL), and returns to the prompt. Running `scanbox` again stops the old background instance, starts a new one, and opens the browser again. If the port belongs to another app, it reports `EADDRINUSE`.
+   CLI: `scanbox [--config PATH] [--host HOST] [--port PORT] [--version] [--help]`. `--version` prints the version, and `--help` shows all options. Config resolution: `--config PATH` > `SCANBOX_CONFIG` > `~/.config/scanbox/config.json`. A missing config exits with code 2 and points to `examples/config.json`.
 
-   For a foreground server (for example under systemd), set `SCANBOX_FOREGROUND=1`. Background server logs go to `~/.cache/scanbox/scanbox.log`.
+   For a foreground server (for example under systemd), set `SCANBOX_FOREGROUND=1`:
+
+   ```sh
+   SCANBOX_FOREGROUND=1 scanbox --host 127.0.0.1 --port 8765
+   ```
+
+   Background server logs go to `~/.cache/scanbox/scanbox.log`.
 
 4. Open <http://localhost:8765> in your browser. On Windows with WSL, open the page in the Windows browser at the same address.
 
@@ -119,12 +150,11 @@ If no config exists, Scanbox exits with code 2 and points to `examples/config.js
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `scanners` | list of `{label, url}` | first entry | Scanner list. `url` is the eSCL base URL, for example `http://192.168.1.50/eSCL`. The first entry is the default. |
+| `scanner_url` | string | unset | Legacy single-scanner fallback, used when `scanners` is missing. |
 | `folders` | list of `{label, path}` | first entry | Quick shortcuts in the folder browser. The first entry is the default target folder. |
 | `browse_roots` | list of paths | `["/mnt/c"]` | Folders that the folder browser may show. |
 | `ocr_languages` | string | `"deu+eng"` | Tesseract language list. Also drives the OCR label in the UI. |
 | `default_dpi` | integer | `300` | Preferred resolution. Scanbox picks the closest resolution that the scanner reports. |
-
-The legacy key `scanner_url` still works as a one-entry fallback when `scanners` is missing.
 
 ### WSL example
 
@@ -148,102 +178,124 @@ Wireless scanners get their address from DHCP. Set a DHCP reservation in your ro
 
 ## Web UI
 
+- **Sticky toolbar** with the printer selector and the **Scan** button.
+- **Instant page load**: the shell renders immediately with fallback options and an `hx-get="/options"` load hook. Cached capabilities render synchronously. If the scanner is unreachable, an offline notice appears after a 4-second timeout.
 - **Printer selector** at the top. Changing it loads scan options from that printer's eSCL `ScannerCapabilities`.
-- **Scan options**: resolution, colour mode, input source (flatbed, and feeder when reported), document intent and type, and page sizes filtered by the maximum scan area. Capabilities are cached per printer for 5 minutes.
+- **Scan options**: resolution, colour mode, input source (flatbed, and feeder/ADF when reported), document intent and type, and page sizes filtered by the maximum scan area. Capabilities are cached per printer for 5 minutes.
 - **Document fields**: name, output format (PDF or JPG), target folder, OCR checkbox, and **Combine into single document** checkbox.
-- **Folder browser dialog**: quick shortcuts, Up button, subdirectory grid, and **Select this folder**. It only shows folders below `browse_roots`.
+- **Folder browser dialog**: quick shortcuts, breadcrumb, Up button, subdirectory grid, and **Select this folder**. It only shows folders below `browse_roots`.
 - **Scan page** scans and saves at once. For PDF, page 1 creates the document. Later scans with the same settings add pages to the same PDF. An unchecked **Combine into single document** saves one file per scan.
 - Changing the name, folder, format, scan options, OCR setting, combine option, or printer starts a new document.
 - Name collisions get `-1`, `-2`, and so on.
 - **Open scanned document** opens the saved file in a browser tab.
 
-Saving is safe. Additional pages update the PDF in place with an atomic replace. If a save or OCR step fails, the previous file stays intact. If the scanner is busy (HTTP 503), Scanbox retries for 15 seconds.
+Saving is safe. The pipeline writes to a temporary file and replaces the target atomically. If a save or OCR step fails, the previous file stays intact. If the scanner is busy (HTTP 503), Scanbox retries for 15 seconds.
 
-PDF OCR creates a searchable PDF: Scanbox runs Tesseract in `pdf` output mode on each page and merges the pages with `pdf-lib`. Scanbox does not rotate or deskew pages before OCR.
+PDF OCR creates a searchable PDF: Scanbox runs Tesseract in `pdf` output mode on each page and merges the pages with `pdfcpu`. Scanbox does not rotate or deskew pages before OCR.
 
 JPG output saves one file per page, named `<name>_001.jpg`, and so on. Combine applies to PDF only.
 
 ## Library usage
 
-Scanbox is an ESM package with TypeScript types. Use the scanner client and pipeline directly:
+Scanbox is a Go module. The public packages are `scanner`, `formmodel`, `pipeline`, `config`, and `server`. Use the scanner client and pipeline directly:
 
-```ts
-import { mkdtemp, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { EscLScanner, savePages } from "scanbox";
+```go
+package main
 
-const scanner = new EscLScanner("http://192.168.1.50/eSCL");
-const caps = await scanner.capabilities();
+import (
+	"fmt"
+	"os"
+	"path/filepath"
 
-const jpeg = await scanner.scan({
-  resolution: 300,
-  colorMode: "RGB24",
-  intent: "Document",
-  inputSource: "Platen",
-});
+	"github.com/mfenderov/scanbox/config"
+	"github.com/mfenderov/scanbox/pipeline"
+	"github.com/mfenderov/scanbox/scanner"
+	"github.com/mfenderov/scanbox/server"
+)
 
-const dir = await mkdtemp(join(tmpdir(), "scanbox-"));
-const jpgPath = join(dir, "page-1.jpg");
-await writeFile(jpgPath, jpeg);
+func main() {
+	sc := scanner.NewEscLScanner("http://192.168.1.50/eSCL", scanner.Options{})
+	caps, err := sc.Capabilities()
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println("capabilities:", caps)
 
-const saved = await savePages([jpgPath], {
-  stem: "MyScan",
-  folder: "/path/to/scans",
-  fmt: "pdf",
-  ocr: true,
-  ocrLanguages: "deu+eng",
-  dpi: 300,
-  combine: true,
-});
-console.log(saved);
+	jpeg, err := sc.Scan(scanner.DefaultScanSettings())
+	if err != nil {
+		panic(err)
+	}
+
+	dir, err := os.MkdirTemp("", "scanbox-")
+	if err != nil {
+		panic(err)
+	}
+	defer os.RemoveAll(dir)
+
+	jpgPath := filepath.Join(dir, "page-1.jpg")
+	if err := os.WriteFile(jpgPath, jpeg, 0o644); err != nil {
+		panic(err)
+	}
+
+	saved, err := pipeline.SavePages([]string{jpgPath}, pipeline.OutputOptions{
+		Stem:         "MyScan",
+		Folder:       "/path/to/scans",
+		Fmt:          "pdf",
+		OCR:          true,
+		OCRLanguages: "deu+eng",
+		DPI:          300,
+		Combine:      true,
+	})
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println("saved:", saved)
+
+	cfg, err := config.Load("config.json")
+	if err != nil {
+		panic(err)
+	}
+	srv := server.New(cfg, server.Options{})
+	fmt.Printf("server: %T\n", srv)
+}
 ```
 
-Embed the web server in your own script:
-
-```ts
-import { createServer, loadConfig } from "scanbox";
-
-const server = createServer(loadConfig("config.json"), {
-  host: "127.0.0.1",
-  port: 8765,
-});
-```
-
-`savePages` raises `PipelineError` on failure. `EscLScanner` raises `ScanError` on scanner errors. Form validation raises `FormError`.
-
-Public exports: `VERSION`, `EscLScanner`, `ScanError`, `Capabilities`, `ScanSettings`, `savePages`, `PipelineError`, `OutputOptions`, `buildFormOptions`, `parseScanForm`, `FormError`, `FALLBACK_CAPABILITIES`, `createServer`, `loadConfig`, and the related types.
+`config.Load` reads a JSON config file. `server.New(cfg, server.Options{})` creates the HTTP server with the embedded UI and APIs.
 
 ## Architecture
 
-| Module | Role |
+| Path | Role |
 | --- | --- |
-| `src/index.ts` | Public package exports. |
-| `src/scanner.ts` | eSCL client and `Capabilities` parser. |
-| `src/form-model.ts` | Builds form options from capabilities and validates scan forms. |
-| `src/pipeline.ts` | PDF and JPG assembly, Tesseract OCR, PDF merge, atomic replace. |
-| `src/app.ts` | HTTP server, sessions, page store, templates, browse and document APIs. |
-| `src/cli.ts` | Argument parsing, config resolution, server start. |
-| `bin/scanbox.js` | Command line entry point. |
-| `templates/`, `static/` | Nunjucks templates, HTMX, Pico CSS, custom CSS, PWA manifest, service worker, icons. |
+| `cmd/scanbox/` | CLI entry point (`main`). |
+| `internal/cli/` | Argument parsing, config resolution, detached background launcher, restart of a running instance, browser opener, version variable. |
+| `config/` | JSON config loading and defaults. |
+| `scanner/` | eSCL client and `ScannerCapabilities` XML parser. |
+| `formmodel/` | Builds scan options from capabilities and validates submitted forms. |
+| `pipeline/` | PDF creation and page merge with `pdfcpu`, Tesseract CLI OCR, JPG output, atomic overwrite. |
+| `server/` | HTTP server, sessions, routes, `/api/instance`, embedded templates and static assets. |
+| `server/templates/` | Go `html/template` files. |
+| `server/static/` | HTMX, Pico CSS, custom CSS, PWA manifest, service worker, icons. |
+| `tools/` | Playwright and axe-core browser checks (Node.js dev tooling only). |
 
-The UI is a single HTML-first page. HTMX swaps fragments for options, browse results, and scan results. A small service worker and manifest make the page installable as a PWA.
+The UI is a single HTML-first page. HTMX swaps fragments for options, browse results, and scan results. Templates and static files are embedded in the binary with `go:embed`. A small service worker and manifest make the page installable as a PWA. Go tests and fixtures live with their packages in `testdata/` directories.
 
 ## Development
 
 ```sh
-npm install
-npm run build
-npm test
+go build ./...
+go vet ./...
+go test ./...
 ```
 
-`npm test` builds the TypeScript sources and runs the Node test runner. Tests need `tesseract` with German and English traineddata, and `pdftotext` from `poppler-utils`. On Ubuntu or WSL:
+`go test ./...` needs `tesseract` with German and English traineddata, and `pdftotext` from `poppler-utils`. On Ubuntu or WSL:
 
 ```sh
 sudo apt install tesseract-ocr tesseract-ocr-deu poppler-utils
 ```
 
-Browser checks use Playwright from `tools/`:
+Format with `gofmt`. Release builds inject the version with `-ldflags "-X github.com/mfenderov/scanbox/internal/cli.Version=<version>"`; local builds report the default version in `internal/cli` (0.3.0).
+
+Browser checks use Playwright from `tools/`. Node.js is only for these optional dev checks:
 
 ```sh
 cd tools
@@ -255,18 +307,19 @@ REVIEW_LABEL=current node ui_review.mjs  # axe-core + layout/focus/tap review ->
 
 Set `SCANBOX_SCANS_DIR` to the folder the E2E check saves into (default: `/mnt/c/Users/YourName/OneDrive/Pictures/Scans`).
 
-No scanner is needed for the default check or for `npm test`.
+No scanner is needed for `go test ./...` or the default browser check.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development and release steps.
 
 ## Limitations
 
 - eSCL only. USB scanners, TWAIN, and SANE drivers are not supported.
-- A flatbed scans one page per click. Feeder options appear only when the device reports them.
+- A flatbed scans one page per click. Feeder (ADF) options appear only when the device reports them.
 - JPG output saves one image file per page. Combine applies to PDF only.
 - OCR uses the native Tesseract CLI. Scanbox does not rotate or deskew pages before OCR.
-- PDF/A and PNG output are not available in the Node version. Scanbox does not append pages to an existing PDF file.
+- PDF/A and PNG output are not available. Scanbox does not append pages to an existing PDF file.
 - OCR quality depends on Tesseract and the installed language packs.
+- Official binaries target Linux amd64/arm64, macOS arm64, and Windows amd64. The Windows binary is experimental; WSL is the tested Windows setup.
 
 ## License
 

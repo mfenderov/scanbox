@@ -37,9 +37,9 @@
         <span class="printer-control">
           <svg class="printer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v5"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>
           <select class="select printer-select" name="scanner" hx-get="/options" hx-target="#scan-options" hx-swap="outerHTML" hx-trigger="change" hx-include="#scanform">
-            {% for scanner in scanners %}
-            <option value="{{ scanner.url }}"{% if scanner.url == defaultScanner %} selected{% endif %}>{{ scanner.label }}</option>
-            {% endfor %}
+            {{ range .Scanners }}
+            <option value="{{ .URL }}"{{ if eq .URL $.DefaultScanner }} selected{{ end }}>{{ .Label }}</option>
+            {{ end }}
           </select>
         </span>
       </label>
@@ -65,25 +65,25 @@
         <div class="field-grid doc-grid">
           <label class="field">
             <span class="field-label">Name</span>
-            <input class="input" type="text" id="scan-name" name="name" value="{{ defaultName }}" required pattern="[A-Za-z0-9 _.\-]+" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="name-hint">
+            <input class="input" type="text" id="scan-name" name="name" value="{{ .DefaultName }}" required pattern="[A-Za-z0-9 _.\-]+" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="name-hint">
             <span class="field-hint" id="name-hint">Letters, numbers, spaces, and . _ -</span>
           </label>
           <label class="field">
             <span class="field-label">Format</span>
             <select class="select" name="fmt">
-              {% for item in options.format %}
-              <option value="{{ item.value }}"{% if item.value == options.defaultFormat %} selected{% endif %}>{{ item.label }}</option>
-              {% endfor %}
+              {{ range .Options.Format }}
+              <option value="{{ .Value }}"{{ if eq .Value $.Options.DefaultFormat }} selected{{ end }}>{{ .Label }}</option>
+              {{ end }}
             </select>
           </label>
         </div>
 
         <div class="field field-folder">
           <span class="field-label" id="folder-label">Target folder</span>
-          <input type="hidden" id="folder-path" name="folder" value="{{ defaultFolder }}">
+          <input type="hidden" id="folder-path" name="folder" value="{{ .DefaultFolder }}">
           <div class="folder-picker" role="group" aria-labelledby="folder-label">
             <svg class="folder-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-            <span id="folder-display">{{ defaultFolderDisplay }}</span>
+            <span id="folder-display">{{ .DefaultFolderDisplay }}</span>
             <button type="button" class="btn btn-secondary btn-small folder-change" onclick="openFolderDialog()" hx-get="/browse" hx-target="#browser-body" hx-include="#scanform">Change&hellip;</button>
           </div>
         </div>
@@ -94,7 +94,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/></svg>
           Scan options
         </h2>
-        {% include "_options.njk" %}
+        {{ template "_options.html" . }}
       </section>
 
       <section class="form-section" aria-labelledby="section-processing">
@@ -105,7 +105,7 @@
         <div class="switch-group">
           <label class="switch-row">
             <span class="switch-text">
-              <span class="switch-title">{{ options.ocrLabel }}</span>
+              <span class="switch-title">{{ .Options.OCRLabel }}</span>
               <span class="switch-desc">Adds a searchable text layer to scanned pages.</span>
             </span>
             <input type="checkbox" class="switch" name="ocr" checked>
@@ -122,7 +122,7 @@
     </section>
   </form>
 
-  <div id="result" aria-live="polite">{% include "_result.njk" %}</div>
+  <div id="result" aria-live="polite">{{ template "_result.html" . }}</div>
 </main>
 
 <dialog id="folder-dialog" aria-labelledby="folder-dialog-title" tabindex="-1" autofocus>

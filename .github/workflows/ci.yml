@@ -8,25 +8,23 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        node-version: [20, 22]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-go@v6
         with:
-          node-version: ${{ matrix.node-version }}
-          cache: npm
+          go-version-file: go.mod
 
       - name: Install OCR and PDF system packages
         run: |
           sudo apt-get update
           sudo apt-get install -y tesseract-ocr tesseract-ocr-deu poppler-utils
 
-      - name: Install npm dependencies
-        run: npm ci
+      - name: Vet
+        run: go vet ./...
 
-      - name: Run tests
-        run: npm test
+      - name: Test
+        run: go test ./...
+
+      - name: Build
+        run: go build ./...

@@ -1,15 +1,23 @@
-node_modules/
-dist/
-.venv/
-__pycache__/
-tessdata/
+# Go build output
+/scanbox
+/dist/
+*.exe
+*.test
+coverage.out
+
+# Local config and OCR data
 config.json
+tessdata/
+
+# Browser check tooling (Node dev-only)
 tools/node_modules/
 tools/screenshots/
 tools/.browser-libs/
-*.tgz
-coverage/
-.DS_Store
-*.log
+tools/review/
+
+# Environment and editor files
 .env
+*.log
 *.swp
+.DS_Store
+*.tgz

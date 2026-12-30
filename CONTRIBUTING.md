@@ -4,24 +4,9 @@ Thanks for your interest in Scanbox.
 
 ## Setup
 
-```sh
-npm install
-npm run build
-```
+Scanbox requires Go 1.26 or newer. Check the `go` directive in `go.mod` for the exact minimum.
 
-Scanbox requires Node.js 20 or newer.
-
-## Tests
-
-Run the full test suite before you open a pull request:
-
-```sh
-npm test
-```
-
-`npm test` builds the TypeScript sources and runs the Node test runner. The tests need the native `tesseract` CLI with German and English language packs, and `pdftotext` from `poppler-utils`.
-
-On Ubuntu or WSL:
+Tests need the native `tesseract` CLI with German and English language packs, and `pdftotext` from `poppler-utils`:
 
 ```sh
 sudo apt install tesseract-ocr tesseract-ocr-deu poppler-utils
@@ -33,42 +18,67 @@ On macOS:
 brew install tesseract tesseract-lang poppler
 ```
 
+Build the binary:
+
+```sh
+go build -trimpath -ldflags "-s -w" -o scanbox ./cmd/scanbox
+./scanbox --config examples/config.json
+```
+
+## Tests
+
+Run the full test suite before you open a pull request:
+
+```sh
+go test ./...
+```
+
+Also run the formatter and vet:
+
+```sh
+gofmt -l .
+go vet ./...
+```
+
+Tests cover the scanner client, capability parsing, form model, pipeline, config loading, server routes, and CLI. Test fixtures live in the `testdata/` directories of the packages. No scanner is needed for `go test ./...`.
+
 ## Browser checks
 
-For UI changes, run the browser checks:
+For UI changes, run the browser checks from `tools/`. Node.js is only for these optional dev tools:
 
 ```sh
 cd tools
 npm install
 node ui_check.mjs
 node ui_check.mjs --e2e
+REVIEW_LABEL=current node ui_review.mjs
 ```
 
-The default check writes screenshots to `tools/screenshots/`. The `--e2e` check needs a real scanner and cleans up after itself.
+The default check writes screenshots to `tools/screenshots/`. The `--e2e` check needs a real scanner and cleans up after itself. The review script runs axe-core plus layout, focus, and tap checks and writes to `tools/review/current/`.
 
 ## Guidelines
 
-- Use TypeScript strict mode. Keep the UI HTML-first with Nunjucks templates and HTMX fragments.
+- Use the Go standard library and keep the UI HTML-first with `html/template` and HTMX.
 - Do not add a frontend build step.
-- Do not add Python or OCRmyPDF. Tesseract is the only native dependency for OCR.
-- Write tests for scanner, pipeline, and form model changes.
-- Follow the existing code style.
+- Do not add Python, OCRmyPDF, or a Node.js runtime dependency. Tesseract is the only native dependency for OCR. Node.js is only for the optional browser checks in `tools/`.
+- Keep templates and static assets embedded in `server/` so the binary stays self-contained.
+- Use `pdfcpu` for PDF creation and merging.
+- Write tests for scanner, form model, pipeline, and server changes.
+- Keep the UI and CLI behavior stable. Run `gofmt`, `go vet ./...`, and `go test ./...` before you open a pull request.
 
 ## Release
 
-Maintainers release from a clean `main` branch after `npm test` passes.
+Maintainers release from a clean `main` branch after `go test ./...` passes.
 
-1. Update the version in `package.json`.
+1. Update the default version in `internal/cli` and the versioned install URLs in docs if needed.
 2. Commit the version change.
-3. Create and push a tag such as `v0.1.0`:
+3. Create and push a tag such as `v0.3.0`:
 
    ```sh
-   git tag v0.1.0
-   git push origin v0.1.0
+   git tag v0.3.0
+   git push origin v0.3.0
    ```
 
-4. The release workflow runs the build, creates the `scanbox-<version>.tgz` package, and publishes a GitHub Release for the tag with generated notes. The tarball is the install artifact (`npm install -g <tarball URL>`).
+4. The release workflow builds native binaries for Linux amd64/arm64, macOS arm64, and Windows amd64. It injects the tag version with `-ldflags "-X github.com/mfenderov/scanbox/internal/cli.Version=<version>"`, creates the four platform archives plus `checksums.txt`, and publishes a GitHub Release with generated notes.
 
-npm registry publishing is not automated: npm requires maintainer 2FA approval (staged publishing and trusted publisher setup). GitHub Releases is the official distribution channel.
-
-The tag version must match the version in `package.json`.
+GitHub Releases is the official distribution channel. Users can also install from source with `go install github.com/mfenderov/scanbox/cmd/scanbox@latest`; keep the source default version in sync with the release tag.
